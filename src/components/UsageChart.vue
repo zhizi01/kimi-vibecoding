@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted, onBeforeUnmount, nextTick, ref, watch } from 'vue'
 import * as echarts from 'echarts'
+import { Coins, Code2 } from 'lucide-vue-next'
 import { formatTokens, formatNumber, shortDate } from '../utils/format.js'
 
 const props = defineProps({
@@ -9,6 +10,13 @@ const props = defineProps({
   theme: { type: String, default: 'dark' }, // 主题与配色变化时重绘
   scheme: { type: String, default: 'emerald' },
 })
+
+// 统计指标切换：tokens | lines
+const metric = ref('tokens')
+
+const chartEl = ref(null)
+let chart = null
+let resizeObserver = null
 
 // 图表颜色直接读取当前 CSS 变量，与主题/配色保持单一数据源
 function cssVar(name) {
@@ -26,107 +34,84 @@ function currentPalette() {
   const accent = cssVar('--accent') || '#22c55e'
   const info = cssVar('--info') || '#38bdf8'
   return {
-    axis: cssVar('--text-muted') || '#8b9bb4',
-    axisLine: cssVar('--border') || '#22304a',
-    splitLine: hexToRgba(cssVar('--border') || '#22304a', 0.55),
-    tooltipBg: cssVar('--surface') || '#121a2b',
-    tooltipBorder: cssVar('--border') || '#22304a',
-    tooltipText: cssVar('--text') || '#f1f5f9',
-    bar: hexToRgba(info, 0.5),
-    barHover: hexToRgba(info, 0.8),
-    line: accent,
-    area: hexToRgba(accent, 0.18),
+    axis: cssVar('--text-muted') || '#8e8e99',
+    axisLine: cssVar('--border') || '#27272e',
+    splitLine: hexToRgba(cssVar('--border') || '#27272e', 0.55),
+    tooltipBg: cssVar('--surface') || '#141416',
+    tooltipBorder: cssVar('--border') || '#27272e',
+    tooltipText: cssVar('--text') || '#f4f4f5',
+    accent,
+    accentArea: hexToRgba(accent, 0.18),
+    info,
+    infoBar: hexToRgba(info, 0.55),
+    infoBarHover: hexToRgba(info, 0.85),
   }
 }
-
-const chartEl = ref(null)
-let chart = null
-let resizeObserver = null
 
 function buildOption(data) {
   const c = currentPalette()
   const dates = data.map((d) => shortDate(d.date))
-  const tokens = data.map((d) => d.tokens)
-  const lines = data.map((d) => d.lines)
+  const isTokens = metric.value === 'tokens'
+  const values = data.map((d) => (isTokens ? d.tokens : d.lines))
+  const name = isTokens ? 'Tokens' : '代码行数'
+
+  const series = isTokens
+    ? {
+        name,
+        type: 'line',
+        smooth: true,
+        data: values,
+        symbol: 'circle',
+        symbolSize: 7,
+        lineStyle: { width: 2.5, color: c.accent },
+        itemStyle: { color: c.accent, borderColor: c.tooltipBg, borderWidth: 2 },
+        // 趋势图填充 20% 透明度（ui-ux-pro-max 图表规范）
+        areaStyle: { color: c.accentArea },
+        emphasis: { scale: 1.4 },
+      }
+    : {
+        name,
+        type: 'bar',
+        data: values,
+        barWidth: '46%',
+        itemStyle: { color: c.infoBar, borderRadius: [5, 5, 0, 0] },
+        emphasis: { itemStyle: { color: c.infoBarHover } },
+      }
 
   return {
     backgroundColor: 'transparent',
-    grid: { left: 56, right: 52, top: 42, bottom: 30 },
-    legend: {
-      top: 4,
-      right: 0,
-      textStyle: { color: c.axis, fontSize: 12 },
-      itemWidth: 14,
-      itemHeight: 8,
-      data: ['Tokens', '代码行数'],
-    },
+    grid: { left: 64, right: 24, top: 24, bottom: 32 },
     tooltip: {
       trigger: 'axis',
       backgroundColor: c.tooltipBg,
       borderColor: c.tooltipBorder,
       textStyle: { color: c.tooltipText, fontSize: 12, fontFamily: 'Fira Code, monospace' },
       formatter(params) {
-        const lines = [params[0]?.axisValue ?? '']
-        for (const p of params) {
-          const v = p.seriesName === 'Tokens' ? formatTokens(p.value) : formatNumber(p.value)
-          lines.push(`${p.marker} ${p.seriesName}：${v}`)
-        }
-        return lines.join('<br/>')
+        const p = params[0]
+        if (!p) return ''
+        const v = isTokens ? formatTokens(p.value) : formatNumber(p.value)
+        return `${p.axisValue}<br/>${p.marker} ${name}：${v}`
       },
     },
     xAxis: {
       type: 'category',
       data: dates,
-      boundaryGap: true,
+      boundaryGap: !isTokens,
       axisLine: { lineStyle: { color: c.axisLine } },
       axisTick: { show: false },
       axisLabel: { color: c.axis, fontSize: 11, fontFamily: 'Fira Code, monospace' },
     },
-    yAxis: [
-      {
-        type: 'value',
-        name: 'Tokens',
-        nameTextStyle: { color: c.axis, fontSize: 11 },
-        axisLabel: {
-          color: c.axis,
-          fontSize: 11,
-          fontFamily: 'Fira Code, monospace',
-          formatter: (v) => formatTokens(v),
-        },
-        splitLine: { lineStyle: { color: c.splitLine } },
+    yAxis: {
+      type: 'value',
+      axisLabel: {
+        color: c.axis,
+        fontSize: 11,
+        fontFamily: 'Fira Code, monospace',
+        formatter: (v) => (isTokens ? formatTokens(v) : formatNumber(v)),
       },
-      {
-        type: 'value',
-        name: '行数',
-        nameTextStyle: { color: c.axis, fontSize: 11 },
-        axisLabel: { color: c.axis, fontSize: 11, fontFamily: 'Fira Code, monospace' },
-        splitLine: { show: false },
-      },
-    ],
-    series: [
-      {
-        name: '代码行数',
-        type: 'bar',
-        yAxisIndex: 1,
-        data: lines,
-        barWidth: '42%',
-        itemStyle: { color: c.bar, borderRadius: [4, 4, 0, 0] },
-        emphasis: { itemStyle: { color: c.barHover } },
-      },
-      {
-        name: 'Tokens',
-        type: 'line',
-        smooth: true,
-        data: tokens,
-        symbol: 'circle',
-        symbolSize: 7,
-        lineStyle: { width: 2.5, color: c.line },
-        itemStyle: { color: c.line, borderColor: c.tooltipBg, borderWidth: 2 },
-        // 趋势图填充 20% 透明度（ui-ux-pro-max 图表规范）
-        areaStyle: { color: c.area },
-        emphasis: { scale: 1.4 },
-      },
-    ],
+      splitLine: { lineStyle: { color: c.splitLine } },
+    },
+    series: [series],
   }
 }
 
@@ -144,9 +129,11 @@ async function render() {
 
 onMounted(() => render())
 
-watch([() => props.data, () => props.loading, () => props.theme, () => props.scheme], () => render(), {
-  deep: true,
-})
+watch(
+  [() => props.data, () => props.loading, () => props.theme, () => props.scheme, metric],
+  () => render(),
+  { deep: true }
+)
 
 onBeforeUnmount(() => {
   resizeObserver?.disconnect()
@@ -159,10 +146,35 @@ onBeforeUnmount(() => {
   <section class="card chart-panel" aria-label="最近七天用量统计">
     <header class="panel-head">
       <h2>最近 7 天</h2>
-      <p class="hint">Tokens 消耗与代码行数</p>
+      <div class="metric-switch" role="radiogroup" aria-label="统计指标">
+        <button
+          class="metric-btn"
+          :class="{ active: metric === 'tokens' }"
+          role="radio"
+          :aria-checked="metric === 'tokens'"
+          @click="metric = 'tokens'"
+        >
+          <Coins :size="13" aria-hidden="true" /> Tokens
+        </button>
+        <button
+          class="metric-btn"
+          :class="{ active: metric === 'lines' }"
+          role="radio"
+          :aria-checked="metric === 'lines'"
+          @click="metric = 'lines'"
+        >
+          <Code2 :size="13" aria-hidden="true" /> Lines
+        </button>
+      </div>
     </header>
     <div v-if="loading" class="sk-chart" aria-busy="true"></div>
-    <div v-else ref="chartEl" class="chart" role="img" aria-label="最近七天 Tokens 趋势与代码行数柱状图"></div>
+    <div
+      v-else
+      ref="chartEl"
+      class="chart"
+      role="img"
+      :aria-label="metric === 'tokens' ? '最近七天 Tokens 消耗趋势图' : '最近七天代码行数柱状图'"
+    ></div>
   </section>
 </template>
 
@@ -171,13 +183,13 @@ onBeforeUnmount(() => {
   padding: 20px 22px;
   display: flex;
   flex-direction: column;
-  min-height: 0;
+  height: 380px; /* 高度固定 */
 }
 
 .panel-head {
   display: flex;
-  align-items: baseline;
-  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
   margin-bottom: 8px;
 }
 
@@ -185,19 +197,49 @@ onBeforeUnmount(() => {
   font-size: 16px;
 }
 
-.hint {
-  font-size: 12px;
+.metric-switch {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-hover);
+}
+
+.metric-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
   color: var(--text-muted);
+  font-family: var(--sans);
+  font-size: 12px;
+  cursor: pointer;
+  transition:
+    background-color 200ms ease,
+    color 200ms ease;
+}
+
+.metric-btn:hover {
+  color: var(--text);
+}
+
+.metric-btn.active {
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .chart {
   flex: 1;
-  min-height: 280px;
+  min-height: 0;
 }
 
 .sk-chart {
   flex: 1;
-  min-height: 280px;
   border-radius: 10px;
   background: linear-gradient(90deg, var(--border) 25%, var(--surface-hover) 50%, var(--border) 75%);
   background-size: 200% 100%;

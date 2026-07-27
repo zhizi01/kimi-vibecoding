@@ -7,17 +7,18 @@
  * Typography: Fira Sans（正文）+ Fira Code（数字与代码）
  */
 
-/* ===== 暗色基底 + 默认森绿配色 ===== */
+/* ===== 暗色基底（黑/黑灰中性色，无青色调）+ 默认森绿配色 ===== */
 :root {
   /* 中性色 */
-  --bg: #0a0f1c;
-  --surface: #121a2b;
-  --surface-hover: #18233a;
-  --border: #22304a;
-  --text: #f1f5f9;
-  --text-muted: #8b9bb4;
+  --bg: #0a0a0c;
+  --surface: #141416;
+  --surface-rgb: 20 20 22;
+  --surface-hover: #1c1c21;
+  --border: #27272e;
+  --text: #f4f4f5;
+  --text-muted: #8e8e99;
   --radius: 14px;
-  --shadow: 0 12px 28px rgba(2, 6, 23, 0.5);
+  --shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
 
   /* 强调色（emerald） */
   --accent: #22c55e;
@@ -32,7 +33,7 @@
   --warning: #f59e0b;
   --danger: #ef4444;
 
-  --mask-rgb: 10, 15, 28;
+  --mask-rgb: 10, 10, 12;
 
   --sans: 'Fira Sans', system-ui, 'Segoe UI', Roboto, sans-serif;
   --mono: 'Fira Code', ui-monospace, Consolas, monospace;
@@ -54,6 +55,7 @@
 :root[data-theme='light'] {
   --bg: #f3f5f9;
   --surface: #ffffff;
+  --surface-rgb: 255 255 255;
   --surface-hover: #f6f8fc;
   --border: #e2e8f2;
   --text: #0f172a;
@@ -215,6 +217,19 @@ p {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
+}
+
+/*
+ * 使用背景图片后卡片进入半透明状态：
+ * 透明度由 --card-opacity 控制，模糊由 data-card-blur 控制，模糊度由 --card-blur-px 控制
+ */
+:root[data-bg='true'] .card {
+  background: rgb(var(--surface-rgb) / var(--card-opacity, 0.8));
+}
+
+:root[data-bg='true'][data-card-blur='true'] .card {
+  backdrop-filter: blur(var(--card-blur-px, 10px));
+  -webkit-backdrop-filter: blur(var(--card-blur-px, 10px));
 }
 
 /* 可点击元素的通用交互反馈 */

@@ -111,6 +111,8 @@ const emit = defineEmits(['add', 'remove'])
   margin: 0;
   padding: 0;
   list-style: none;
+  /* 最多 10 行，超出后卡片内滚动（行高 62px + 8px 间距） */
+  max-height: 692px;
 }
 
 .row {

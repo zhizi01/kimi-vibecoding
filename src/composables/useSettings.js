@@ -8,6 +8,11 @@ const settings = reactive({
   bgBlur: false,
   bgBlurAmount: 12,
   bgMaskOpacity: 0.55,
+  cardBlur: true,
+  cardBlurAmount: 10,
+  cardOpacity: 0.8,
+  apiBaseUrl: 'https://api.kimi.com/coding/v1',
+  apiKey: '',
 })
 
 const bgPreview = ref('')
@@ -54,6 +59,28 @@ watch(
   bgPreview,
   (v) => {
     document.documentElement.dataset.bg = v ? 'true' : 'false'
+  },
+  { immediate: true }
+)
+// 卡片模糊开关与不透明度同步到根元素
+watch(
+  () => settings.cardBlur,
+  (v) => {
+    document.documentElement.dataset.cardBlur = v ? 'true' : 'false'
+  },
+  { immediate: true }
+)
+watch(
+  () => settings.cardOpacity,
+  (v) => {
+    document.documentElement.style.setProperty('--card-opacity', String(v))
+  },
+  { immediate: true }
+)
+watch(
+  () => settings.cardBlurAmount,
+  (v) => {
+    document.documentElement.style.setProperty('--card-blur-px', `${v}px`)
   },
   { immediate: true }
 )

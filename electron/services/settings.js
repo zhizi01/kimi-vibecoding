@@ -11,6 +11,9 @@ const DEFAULTS = {
   bgBlur: false, // 是否模糊
   bgBlurAmount: 12, // 模糊度 px
   bgMaskOpacity: 0.55, // 遮罩不透明度 0-1
+  cardBlur: true, // 卡片背景模糊（使用背景图片时）
+  cardBlurAmount: 10, // 卡片模糊度 px
+  cardOpacity: 0.8, // 卡片不透明度 0.5-1（使用背景图片时）
   // API 授权：本工具独立持有，与 Kimi CLI 无关
   apiBaseUrl: 'https://api.kimi.com/coding/v1',
   apiKey: '',

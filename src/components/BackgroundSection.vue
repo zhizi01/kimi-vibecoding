@@ -84,6 +84,57 @@ const { settings, bgPreview, apply, pickImage, clearImage } = useSettings()
       </div>
       <p class="hint">遮罩越深，内容越清晰；调低可让背景图片更醒目</p>
     </div>
+
+    <div class="divider" role="separator"></div>
+
+    <div class="field">
+      <div class="field-row">
+        <label class="field-label" for="card-blur-switch">卡片模糊</label>
+        <button
+          id="card-blur-switch"
+          class="switch"
+          :class="{ on: settings.cardBlur }"
+          role="switch"
+          :aria-checked="settings.cardBlur"
+          :disabled="!settings.bgImage"
+          @click="apply({ cardBlur: !settings.cardBlur })"
+        >
+          <span class="knob"></span>
+        </button>
+      </div>
+      <p class="hint">使用背景图片后，卡片进入半透明状态并对其后方内容模糊</p>
+      <div class="slider-row" :class="{ disabled: !settings.bgImage || !settings.cardBlur }">
+        <input
+          type="range"
+          min="0"
+          max="30"
+          step="1"
+          :value="settings.cardBlurAmount"
+          :disabled="!settings.bgImage || !settings.cardBlur"
+          aria-label="卡片模糊度"
+          @input="apply({ cardBlurAmount: Number($event.target.value) })"
+        />
+        <span class="mono slider-value">{{ settings.cardBlurAmount }}px</span>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="field-label">卡片透明度</label>
+      <div class="slider-row" :class="{ disabled: !settings.bgImage }">
+        <input
+          type="range"
+          min="50"
+          max="100"
+          step="5"
+          :value="Math.round(settings.cardOpacity * 100)"
+          :disabled="!settings.bgImage"
+          aria-label="卡片透明度"
+          @input="apply({ cardOpacity: Number($event.target.value) / 100 })"
+        />
+        <span class="mono slider-value">{{ Math.round(settings.cardOpacity * 100) }}%</span>
+      </div>
+      <p class="hint">数值越低，背景图片越能透出卡片</p>
+    </div>
   </div>
 </template>
 
@@ -236,5 +287,10 @@ const { settings, bgPreview, apply, pickImage, clearImage } = useSettings()
 .hint {
   font-size: 12px;
   color: var(--text-muted);
+}
+
+.divider {
+  height: 1px;
+  background: var(--border);
 }
 </style>

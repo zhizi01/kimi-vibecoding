@@ -103,20 +103,18 @@ onMounted(() => load())
         </QuotaCard>
       </div>
 
-      <div class="main-grid">
-        <ProjectList
-          :projects="projects"
-          :loading="loading"
-          class="col-projects"
-          @add="addProject"
-          @remove="removeProject"
-        />
+      <div class="main-stack">
         <UsageChart
           :data="weekly"
           :loading="loading"
           :theme="settings.theme"
           :scheme="settings.scheme"
-          class="col-chart"
+        />
+        <ProjectList
+          :projects="projects"
+          :loading="loading"
+          @add="addProject"
+          @remove="removeProject"
         />
       </div>
     </main>
@@ -201,17 +199,11 @@ onMounted(() => load())
   gap: 20px;
 }
 
-.main-grid {
-  display: grid;
-  grid-template-columns: 5fr 7fr;
+/* 用量统计与最近项目各占独立区域，纵向排列 */
+.main-stack {
+  display: flex;
+  flex-direction: column;
   gap: 20px;
-  flex: 1;
-  min-height: 0;
-}
-
-.col-projects,
-.col-chart {
-  min-width: 0;
 }
 
 @media (max-width: 900px) {
@@ -219,8 +211,7 @@ onMounted(() => load())
     padding: 20px 16px 28px;
   }
 
-  .quota-row,
-  .main-grid {
+  .quota-row {
     grid-template-columns: 1fr;
   }
 }
