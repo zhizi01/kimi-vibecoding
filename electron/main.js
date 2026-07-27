@@ -1,6 +1,7 @@
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, ipcMain } from 'electron'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { getLaunchData } from './services/kimiData.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -15,7 +16,7 @@ function createWindow() {
     minHeight: 600,
     autoHideMenuBar: true,
     webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
+      preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
     },
@@ -30,6 +31,7 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  ipcMain.handle('launch:get-data', () => getLaunchData())
   createWindow()
 
   app.on('activate', () => {
