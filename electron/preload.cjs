@@ -31,4 +31,6 @@ contextBridge.exposeInMainWorld('kimiAPI', {
   // 项目注册表
   addProject: () => ipcRenderer.invoke('projects:add'),
   removeProject: (id) => ipcRenderer.invoke('projects:remove', id),
+  // 用系统浏览器打开外链
+  openExternal: (url) => ipcRenderer.invoke('app:open-external', url),
 })

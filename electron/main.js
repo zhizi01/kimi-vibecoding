@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, BrowserWindow, ipcMain, shell } from 'electron'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { getLaunchData, testAuth, getQuota } from './services/kimiData.js'
@@ -64,6 +64,10 @@ app.whenReady().then(() => {
   ipcMain.handle('auth:test', () => testAuth())
   ipcMain.handle('projects:add', (e) => pickAndAddProject(BrowserWindow.fromWebContents(e.sender)))
   ipcMain.handle('projects:remove', (_e, id) => removeProject(id))
+  // 外链一律交给系统浏览器打开
+  ipcMain.handle('app:open-external', (_e, url) => {
+    if (typeof url === 'string' && /^https?:\/\//.test(url)) shell.openExternal(url)
+  })
   createWindow()
   startQuotaPolling()
 

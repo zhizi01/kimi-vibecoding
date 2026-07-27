@@ -42,6 +42,11 @@ async function removeProject(id) {
   await load(true)
 }
 
+// 外链经主进程 shell.openExternal 交给系统浏览器
+function openExternal(url) {
+  window.kimiAPI.openExternal(url)
+}
+
 let unsubscribeQuota = null
 
 onMounted(() => {
@@ -134,9 +139,9 @@ onBeforeUnmount(() => unsubscribeQuota?.())
           <a
             class="inline-link"
             href="https://github.com/xai-org/grok-build"
-            target="_blank"
             rel="noopener noreferrer"
             title="Grok Build 开源仓库"
+            @click.prevent="openExternal('https://github.com/xai-org/grok-build')"
             >Grok Build</a
           >
           二次开发而来。
@@ -146,10 +151,10 @@ onBeforeUnmount(() => unsubscribeQuota?.())
           <a
             class="github-link"
             href="https://github.com/zhizi01/kimi-vibecoding"
-            target="_blank"
             rel="noopener noreferrer"
             aria-label="前往本项目的 GitHub 仓库"
             title="GitHub 仓库"
+            @click.prevent="openExternal('https://github.com/zhizi01/kimi-vibecoding')"
           >
             <Github :size="16" aria-hidden="true" />
           </a>
