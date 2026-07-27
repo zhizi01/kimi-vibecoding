@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain } from 'electron'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { getLaunchData, testAuth } from './services/kimiData.js'
+import { getLaunchData, testAuth, getQuota } from './services/kimiData.js'
 import { pickAndAddProject, removeProject } from './services/projects.js'
 import {
   getSettings,
@@ -37,6 +37,19 @@ function createWindow() {
   }
 }
 
+// 每 5 分钟轮询一次 KIMI 配额；未配置 API Key 时跳过本轮，等待下一轮
+const QUOTA_POLL_MS = 5 * 60 * 1000
+
+function startQuotaPolling() {
+  setInterval(async () => {
+    if (!getSettings().apiKey) return
+    const quota = await getQuota()
+    for (const win of BrowserWindow.getAllWindows()) {
+      win.webContents.send('quota:update', quota)
+    }
+  }, QUOTA_POLL_MS)
+}
+
 app.whenReady().then(() => {
   ipcMain.handle('launch:get-data', () => getLaunchData())
   ipcMain.handle('settings:get', () => getSettings())
@@ -52,6 +65,7 @@ app.whenReady().then(() => {
   ipcMain.handle('projects:add', (e) => pickAndAddProject(BrowserWindow.fromWebContents(e.sender)))
   ipcMain.handle('projects:remove', (_e, id) => removeProject(id))
   createWindow()
+  startQuotaPolling()
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()

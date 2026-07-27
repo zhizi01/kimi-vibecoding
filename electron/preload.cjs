@@ -22,6 +22,12 @@ contextBridge.exposeInMainWorld('kimiAPI', {
   getBackgroundImageData: (filePath) => ipcRenderer.invoke('settings:bg-image-data', filePath),
   // API 授权测试
   testAuth: () => ipcRenderer.invoke('auth:test'),
+  // 配额轮询结果推送（主进程每 5 分钟一次）
+  onQuotaUpdate: (callback) => {
+    const listener = (_e, data) => callback(data)
+    ipcRenderer.on('quota:update', listener)
+    return () => ipcRenderer.removeListener('quota:update', listener)
+  },
   // 项目注册表
   addProject: () => ipcRenderer.invoke('projects:add'),
   removeProject: (id) => ipcRenderer.invoke('projects:remove', id),

@@ -1,7 +1,7 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onMounted, onBeforeUnmount, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { RefreshCw, Zap, CalendarDays, Terminal, KeyRound, Settings } from 'lucide-vue-next'
+import { RefreshCw, Zap, CalendarDays, Terminal, KeyRound, Settings, Github } from 'lucide-vue-next'
 import QuotaCard from '../components/QuotaCard.vue'
 import ProjectList from '../components/ProjectList.vue'
 import UsageChart from '../components/UsageChart.vue'
@@ -42,7 +42,17 @@ async function removeProject(id) {
   await load(true)
 }
 
-onMounted(() => load())
+let unsubscribeQuota = null
+
+onMounted(() => {
+  load()
+  // 主进程每 5 分钟轮询配额，结果实时刷新卡片
+  unsubscribeQuota = window.kimiAPI.onQuotaUpdate((data) => {
+    if (data) quota.value = data
+  })
+})
+
+onBeforeUnmount(() => unsubscribeQuota?.())
 </script>
 
 <template>
@@ -117,6 +127,34 @@ onMounted(() => load())
           @remove="removeProject"
         />
       </div>
+
+      <footer class="footer">
+        <p class="footer-text">
+          Kimi VibeCoding 是一个针对 KIMI 的 AI 编程工作台，基于
+          <a
+            class="inline-link"
+            href="https://github.com/xai-org/grok-build"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Grok Build 开源仓库"
+            >Grok Build</a
+          >
+          二次开发而来。
+        </p>
+        <p class="footer-text">
+          本项目为民间开源作品（遵循 MIT 许可证），并非月之暗面官方产品。
+          <a
+            class="github-link"
+            href="https://github.com/zhizi01/kimi-vibecoding"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="前往本项目的 GitHub 仓库"
+            title="GitHub 仓库"
+          >
+            <Github :size="16" aria-hidden="true" />
+          </a>
+        </p>
+      </footer>
     </main>
   </div>
 </template>
@@ -204,6 +242,62 @@ onMounted(() => load())
   display: flex;
   flex-direction: column;
   gap: 20px;
+}
+
+/* 页脚：细分隔线 + 居中弱文案 + GitHub 图标链接 */
+.footer {
+  margin-top: 8px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.footer-text {
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+/* 文案内联链接 */
+.inline-link {
+  color: var(--accent);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition: border-color 200ms ease;
+}
+
+.inline-link:hover {
+  border-bottom-color: var(--accent);
+}
+
+.github-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  transition:
+    color 200ms ease,
+    border-color 200ms ease,
+    background-color 200ms ease;
+}
+
+.github-link:hover {
+  color: var(--accent);
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
 }
 
 @media (max-width: 900px) {
