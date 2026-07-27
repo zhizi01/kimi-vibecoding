@@ -6,34 +6,37 @@ import { formatTokens, formatNumber, shortDate } from '../utils/format.js'
 const props = defineProps({
   data: { type: Array, default: () => [] }, // [{ date, tokens, lines }]
   loading: { type: Boolean, default: false },
-  theme: { type: String, default: 'dark' }, // 图表配色随主题切换
+  theme: { type: String, default: 'dark' }, // 主题与配色变化时重绘
+  scheme: { type: String, default: 'emerald' },
 })
 
-const PALETTES = {
-  dark: {
-    axis: '#94a3b8',
-    axisLine: '#334155',
-    splitLine: 'rgba(51, 65, 85, 0.5)',
-    tooltipBg: '#1e293b',
-    tooltipBorder: '#334155',
-    tooltipText: '#f8fafc',
-    bar: 'rgba(56, 189, 248, 0.55)',
-    barHover: 'rgba(56, 189, 248, 0.85)',
-    line: '#22c55e',
-    area: 'rgba(34, 197, 94, 0.2)',
-  },
-  light: {
-    axis: '#475569',
-    axisLine: '#cbd5e1',
-    splitLine: 'rgba(203, 213, 225, 0.7)',
-    tooltipBg: '#ffffff',
-    tooltipBorder: '#e2e8f0',
-    tooltipText: '#0f172a',
-    bar: 'rgba(2, 132, 199, 0.45)',
-    barHover: 'rgba(2, 132, 199, 0.75)',
-    line: '#16a34a',
-    area: 'rgba(22, 163, 74, 0.18)',
-  },
+// 图表颜色直接读取当前 CSS 变量，与主题/配色保持单一数据源
+function cssVar(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+}
+
+function hexToRgba(hex, alpha) {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex)
+  if (!m) return hex
+  const n = parseInt(m[1], 16)
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`
+}
+
+function currentPalette() {
+  const accent = cssVar('--accent') || '#22c55e'
+  const info = cssVar('--info') || '#38bdf8'
+  return {
+    axis: cssVar('--text-muted') || '#8b9bb4',
+    axisLine: cssVar('--border') || '#22304a',
+    splitLine: hexToRgba(cssVar('--border') || '#22304a', 0.55),
+    tooltipBg: cssVar('--surface') || '#121a2b',
+    tooltipBorder: cssVar('--border') || '#22304a',
+    tooltipText: cssVar('--text') || '#f1f5f9',
+    bar: hexToRgba(info, 0.5),
+    barHover: hexToRgba(info, 0.8),
+    line: accent,
+    area: hexToRgba(accent, 0.18),
+  }
 }
 
 const chartEl = ref(null)
@@ -41,7 +44,7 @@ let chart = null
 let resizeObserver = null
 
 function buildOption(data) {
-  const c = PALETTES[props.theme] ?? PALETTES.dark
+  const c = currentPalette()
   const dates = data.map((d) => shortDate(d.date))
   const tokens = data.map((d) => d.tokens)
   const lines = data.map((d) => d.lines)
@@ -141,7 +144,9 @@ async function render() {
 
 onMounted(() => render())
 
-watch([() => props.data, () => props.loading, () => props.theme], () => render(), { deep: true })
+watch([() => props.data, () => props.loading, () => props.theme, () => props.scheme], () => render(), {
+  deep: true,
+})
 
 onBeforeUnmount(() => {
   resizeObserver?.disconnect()

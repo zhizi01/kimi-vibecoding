@@ -135,17 +135,19 @@ const levelClass = computed(() => {
   font-size: 40px;
   font-weight: 700;
   line-height: 1;
-}
-
-.level-ok .remaining {
-  color: var(--accent);
+  background: linear-gradient(120deg, var(--accent), var(--accent-2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 .level-warn .remaining {
+  background: none;
   color: var(--warning);
 }
 
 .level-danger .remaining {
+  background: none;
   color: var(--danger);
 }
 
@@ -168,7 +170,7 @@ const levelClass = computed(() => {
 }
 
 .progress-fill.level-ok {
-  background: var(--accent);
+  background: linear-gradient(90deg, var(--accent-2), var(--accent));
 }
 
 .progress-fill.level-warn {

@@ -5,6 +5,7 @@ import { app, dialog } from 'electron'
 // 启动页外观设置，持久化到 userData/settings.json
 const DEFAULTS = {
   theme: 'dark', // 'dark' | 'light'
+  scheme: 'emerald', // 'emerald' | 'indigo' | 'ocean' | 'sunset'
   bgImage: '', // 背景图片文件路径，空为无
   bgBlur: false, // 是否模糊
   bgBlurAmount: 12, // 模糊度 px

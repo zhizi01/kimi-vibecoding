@@ -1,35 +1,41 @@
 @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Fira+Sans:wght@300;400;500;600;700&display=swap');
 
 /*
- * 设计系统（ui-ux-pro-max 生成）
- * Primary #1E293B / Secondary #334155 / CTA #22C55E
- * Background #0F172A / Text #F8FAFC
+ * 设计系统（ui-ux-pro-max）
+ * 双主题（dark / light）× 4 套配色（emerald / indigo / ocean / sunset）
+ * 中性色随主题切换，强调色随配色方案切换
  * Typography: Fira Sans（正文）+ Fira Code（数字与代码）
  */
+
+/* ===== 暗色基底 + 默认森绿配色 ===== */
 :root {
-  --bg: #0f172a;
-  --surface: #1e293b;
-  --surface-hover: #253449;
-  --border: #334155;
-  --text: #f8fafc;
-  --text-muted: #94a3b8;
+  /* 中性色 */
+  --bg: #0a0f1c;
+  --surface: #121a2b;
+  --surface-hover: #18233a;
+  --border: #22304a;
+  --text: #f1f5f9;
+  --text-muted: #8b9bb4;
+  --radius: 14px;
+  --shadow: 0 12px 28px rgba(2, 6, 23, 0.5);
+
+  /* 强调色（emerald） */
   --accent: #22c55e;
-  --accent-soft: rgba(34, 197, 94, 0.14);
-  --accent-border: rgba(34, 197, 94, 0.45);
+  --accent-2: #10b981;
+  --accent-soft: rgba(34, 197, 94, 0.13);
+  --accent-border: rgba(34, 197, 94, 0.42);
   --info: #38bdf8;
-  --info-soft: rgba(56, 189, 248, 0.14);
+  --info-soft: rgba(56, 189, 248, 0.13);
+  --glow-1: rgba(34, 197, 94, 0.09);
+  --glow-2: rgba(56, 189, 248, 0.08);
+
   --warning: #f59e0b;
   --danger: #ef4444;
-  --radius: 12px;
-  --shadow: 0 10px 24px rgba(2, 6, 23, 0.45);
+
+  --mask-rgb: 10, 15, 28;
 
   --sans: 'Fira Sans', system-ui, 'Segoe UI', Roboto, sans-serif;
   --mono: 'Fira Code', ui-monospace, Consolas, monospace;
-
-  /* 背景图遮罩颜色（随主题切换） */
-  --mask-rgb: 15, 23, 42;
-  --glow-1: rgba(34, 197, 94, 0.08);
-  --glow-2: rgba(56, 189, 248, 0.07);
 
   color-scheme: dark;
 
@@ -44,29 +50,97 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
-/*
- * 亮色主题（ui-ux-pro-max 亮色规范）：
- * 正文 #0F172A（4.5:1+ 对比度）、次级 #475569、边框可见、卡片不透底
- */
+/* ===== 亮色基底 + 默认森绿配色（亮色规范：正文 #0F172A、次级 #475569、边框可见） ===== */
 :root[data-theme='light'] {
-  --bg: #f1f5f9;
+  --bg: #f3f5f9;
   --surface: #ffffff;
-  --surface-hover: #f8fafc;
-  --border: #e2e8f0;
+  --surface-hover: #f6f8fc;
+  --border: #e2e8f2;
   --text: #0f172a;
   --text-muted: #475569;
-  --accent: #16a34a;
-  --accent-soft: rgba(22, 163, 74, 0.1);
-  --accent-border: rgba(22, 163, 74, 0.4);
-  --info: #0284c7;
-  --info-soft: rgba(2, 132, 199, 0.1);
-  --shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+  --shadow: 0 10px 24px rgba(15, 23, 42, 0.07);
 
-  --mask-rgb: 241, 245, 249;
+  --accent: #16a34a;
+  --accent-2: #059669;
+  --accent-soft: rgba(22, 163, 74, 0.09);
+  --accent-border: rgba(22, 163, 74, 0.38);
+  --info: #0284c7;
+  --info-soft: rgba(2, 132, 199, 0.09);
   --glow-1: rgba(34, 197, 94, 0.1);
   --glow-2: rgba(56, 189, 248, 0.1);
 
+  --mask-rgb: 243, 245, 249;
+
   color-scheme: light;
+}
+
+/* ===== 配色方案：靛紫 indigo ===== */
+:root[data-scheme='indigo'] {
+  --accent: #818cf8;
+  --accent-2: #6366f1;
+  --accent-soft: rgba(129, 140, 248, 0.14);
+  --accent-border: rgba(129, 140, 248, 0.45);
+  --info: #38bdf8;
+  --info-soft: rgba(56, 189, 248, 0.13);
+  --glow-1: rgba(129, 140, 248, 0.1);
+  --glow-2: rgba(56, 189, 248, 0.08);
+}
+
+:root[data-theme='light'][data-scheme='indigo'] {
+  --accent: #6366f1;
+  --accent-2: #4f46e5;
+  --accent-soft: rgba(99, 102, 241, 0.09);
+  --accent-border: rgba(99, 102, 241, 0.4);
+  --info: #0284c7;
+  --info-soft: rgba(2, 132, 199, 0.09);
+  --glow-1: rgba(99, 102, 241, 0.1);
+  --glow-2: rgba(56, 189, 248, 0.1);
+}
+
+/* ===== 配色方案：海蓝 ocean ===== */
+:root[data-scheme='ocean'] {
+  --accent: #38bdf8;
+  --accent-2: #2563eb;
+  --accent-soft: rgba(56, 189, 248, 0.13);
+  --accent-border: rgba(56, 189, 248, 0.45);
+  --info: #22d3ee;
+  --info-soft: rgba(34, 211, 238, 0.12);
+  --glow-1: rgba(56, 189, 248, 0.1);
+  --glow-2: rgba(37, 99, 235, 0.1);
+}
+
+:root[data-theme='light'][data-scheme='ocean'] {
+  --accent: #2563eb;
+  --accent-2: #1d4ed8;
+  --accent-soft: rgba(37, 99, 235, 0.09);
+  --accent-border: rgba(37, 99, 235, 0.4);
+  --info: #0891b2;
+  --info-soft: rgba(8, 145, 178, 0.09);
+  --glow-1: rgba(37, 99, 235, 0.1);
+  --glow-2: rgba(34, 211, 238, 0.1);
+}
+
+/* ===== 配色方案：暖橙 sunset ===== */
+:root[data-scheme='sunset'] {
+  --accent: #fbbf24;
+  --accent-2: #f97316;
+  --accent-soft: rgba(251, 191, 36, 0.13);
+  --accent-border: rgba(251, 191, 36, 0.45);
+  --info: #a78bfa;
+  --info-soft: rgba(167, 139, 250, 0.13);
+  --glow-1: rgba(251, 191, 36, 0.09);
+  --glow-2: rgba(167, 139, 250, 0.08);
+}
+
+:root[data-theme='light'][data-scheme='sunset'] {
+  --accent: #d97706;
+  --accent-2: #ea580c;
+  --accent-soft: rgba(217, 119, 6, 0.1);
+  --accent-border: rgba(217, 119, 6, 0.4);
+  --info: #7c3aed;
+  --info-soft: rgba(124, 58, 237, 0.09);
+  --glow-1: rgba(217, 119, 6, 0.1);
+  --glow-2: rgba(124, 58, 237, 0.08);
 }
 
 * {
@@ -178,6 +252,7 @@ a:focus-visible {
   color: var(--text);
   font-family: var(--sans);
   font-size: 14px;
+  text-decoration: none;
   cursor: pointer;
   transition:
     background-color 200ms ease,
