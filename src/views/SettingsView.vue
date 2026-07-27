@@ -1,13 +1,15 @@
 <script setup>
 import { ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { ArrowLeft, Palette, Image, Info, Terminal } from 'lucide-vue-next'
+import { ArrowLeft, Palette, Image, Info, Terminal, KeyRound } from 'lucide-vue-next'
 import AppearanceSection from '../components/AppearanceSection.vue'
 import BackgroundSection from '../components/BackgroundSection.vue'
+import AuthSection from '../components/AuthSection.vue'
 
 const sections = [
   { id: 'appearance', name: '外观', icon: Palette, desc: '主题与配色' },
   { id: 'background', name: '背景', icon: Image, desc: '图片与效果' },
+  { id: 'auth', name: '授权', icon: KeyRound, desc: 'API 端点与密钥' },
   { id: 'about', name: '关于', icon: Info, desc: '版本信息' },
 ]
 
@@ -53,6 +55,7 @@ const versions = window.electronAPI?.versions ?? {}
       <main class="card content">
         <AppearanceSection v-if="active === 'appearance'" />
         <BackgroundSection v-else-if="active === 'background'" />
+        <AuthSection v-else-if="active === 'auth'" />
         <div v-else class="about">
           <header class="section-head">
             <h2>关于</h2>

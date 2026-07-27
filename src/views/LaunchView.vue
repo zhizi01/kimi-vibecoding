@@ -32,6 +32,16 @@ async function load(isRefresh = false) {
   }
 }
 
+async function addProject() {
+  const id = await window.kimiAPI.addProject()
+  if (id) await load(true)
+}
+
+async function removeProject(id) {
+  await window.kimiAPI.removeProject(id)
+  await load(true)
+}
+
 onMounted(() => load())
 </script>
 
@@ -94,7 +104,13 @@ onMounted(() => load())
       </div>
 
       <div class="main-grid">
-        <ProjectList :projects="projects" :loading="loading" class="col-projects" />
+        <ProjectList
+          :projects="projects"
+          :loading="loading"
+          class="col-projects"
+          @add="addProject"
+          @remove="removeProject"
+        />
         <UsageChart
           :data="weekly"
           :loading="loading"

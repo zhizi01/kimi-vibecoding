@@ -1,7 +1,8 @@
 import { app, BrowserWindow, ipcMain } from 'electron'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { getLaunchData } from './services/kimiData.js'
+import { getLaunchData, testAuth } from './services/kimiData.js'
+import { pickAndAddProject, removeProject } from './services/projects.js'
 import {
   getSettings,
   saveSettings,
@@ -45,6 +46,9 @@ app.whenReady().then(() => {
     return pickBackgroundImage(win)
   })
   ipcMain.handle('settings:bg-image-data', (_e, filePath) => getBackgroundImageData(filePath))
+  ipcMain.handle('auth:test', () => testAuth())
+  ipcMain.handle('projects:add', (e) => pickAndAddProject(BrowserWindow.fromWebContents(e.sender)))
+  ipcMain.handle('projects:remove', (_e, id) => removeProject(id))
   createWindow()
 
   app.on('activate', () => {

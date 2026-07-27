@@ -10,6 +10,9 @@ const DEFAULTS = {
   bgBlur: false, // 是否模糊
   bgBlurAmount: 12, // 模糊度 px
   bgMaskOpacity: 0.55, // 遮罩不透明度 0-1
+  // API 授权：本工具独立持有，与 Kimi CLI 无关
+  apiBaseUrl: 'https://api.kimi.com/coding/v1',
+  apiKey: '',
 }
 
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024

@@ -18,4 +18,9 @@ contextBridge.exposeInMainWorld('kimiAPI', {
   saveSettings: (patch) => ipcRenderer.invoke('settings:save', patch),
   pickBackgroundImage: () => ipcRenderer.invoke('settings:pick-bg-image'),
   getBackgroundImageData: (filePath) => ipcRenderer.invoke('settings:bg-image-data', filePath),
+  // API 授权测试
+  testAuth: () => ipcRenderer.invoke('auth:test'),
+  // 项目注册表
+  addProject: () => ipcRenderer.invoke('projects:add'),
+  removeProject: (id) => ipcRenderer.invoke('projects:remove', id),
 })
