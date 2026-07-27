@@ -1,16 +1,78 @@
 <script setup>
-import { onMounted, ref } from 'vue'
-import { RefreshCw, Zap, CalendarDays, Terminal, KeyRound } from 'lucide-vue-next'
+import { computed, onMounted, ref, watch } from 'vue'
+import { RefreshCw, Zap, CalendarDays, Terminal, KeyRound, Settings } from 'lucide-vue-next'
 import QuotaCard from './components/QuotaCard.vue'
 import ProjectList from './components/ProjectList.vue'
 import UsageChart from './components/UsageChart.vue'
+import ThemeToggle from './components/ThemeToggle.vue'
+import SettingsPanel from './components/SettingsPanel.vue'
 
 const loading = ref(true)
 const refreshing = ref(false)
 const projects = ref([])
 const weekly = ref([])
 const quota = ref(null)
-const generatedAt = ref(null)
+
+// 外观设置（持久化在主进程 userData/settings.json）
+const settings = ref({
+  theme: 'dark',
+  bgImage: '',
+  bgBlur: false,
+  bgBlurAmount: 12,
+  bgMaskOpacity: 0.55,
+})
+const bgPreview = ref('') // 背景图 data URL
+const showSettings = ref(false)
+
+// 主题应用到根元素，驱动 CSS 变量切换
+watch(
+  () => settings.value.theme,
+  (theme) => {
+    document.documentElement.dataset.theme = theme
+  },
+  { immediate: true }
+)
+
+// 有背景图时通知全局样式关闭 body 实色底
+watch(
+  bgPreview,
+  (url) => {
+    document.documentElement.dataset.bg = url ? 'true' : 'false'
+  },
+  { immediate: true }
+)
+
+const bgBlurStyle = computed(() =>
+  settings.value.bgBlur ? { filter: `blur(${settings.value.bgBlurAmount}px)` } : {}
+)
+
+let saveTimer = null
+function applySettings(patch, { persist = true } = {}) {
+  Object.assign(settings.value, patch)
+  if (!persist) return
+  clearTimeout(saveTimer)
+  saveTimer = setTimeout(() => {
+    window.kimiAPI.saveSettings({ ...settings.value })
+  }, 300)
+}
+
+async function refreshBgPreview() {
+  bgPreview.value = settings.value.bgImage
+    ? (await window.kimiAPI.getBackgroundImageData(settings.value.bgImage)) ?? ''
+    : ''
+}
+
+async function pickImage() {
+  const filePath = await window.kimiAPI.pickBackgroundImage()
+  if (!filePath) return
+  applySettings({ bgImage: filePath })
+  await refreshBgPreview()
+}
+
+function clearImage() {
+  applySettings({ bgImage: '', bgBlur: false })
+  bgPreview.value = ''
+}
 
 async function load(isRefresh = false) {
   if (isRefresh) refreshing.value = true
@@ -20,7 +82,6 @@ async function load(isRefresh = false) {
     projects.value = data.projects ?? []
     weekly.value = data.weekly ?? []
     quota.value = data.quota ?? null
-    generatedAt.value = data.generatedAt ?? null
   } catch (err) {
     quota.value = { ok: false, error: `数据加载失败：${err?.message ?? err}` }
   } finally {
@@ -29,10 +90,26 @@ async function load(isRefresh = false) {
   }
 }
 
-onMounted(() => load())
+onMounted(async () => {
+  const saved = await window.kimiAPI.getSettings()
+  applySettings(saved, { persist: false })
+  await refreshBgPreview()
+  load()
+})
 </script>
 
 <template>
+  <!-- 自定义背景图层 -->
+  <div v-if="bgPreview" class="bg-layer" aria-hidden="true">
+    <img :src="bgPreview" :style="bgBlurStyle" alt="" />
+  </div>
+  <div
+    v-if="bgPreview"
+    class="bg-mask"
+    :style="{ opacity: settings.bgMaskOpacity }"
+    aria-hidden="true"
+  ></div>
+
   <div class="page">
     <header class="topbar">
       <div class="brand">
@@ -47,6 +124,13 @@ onMounted(() => load())
           <KeyRound :size="12" aria-hidden="true" />
           {{ quota.membership.replace('LEVEL_', '') }}
         </span>
+        <ThemeToggle
+          :theme="settings.theme"
+          @toggle="applySettings({ theme: settings.theme === 'dark' ? 'light' : 'dark' })"
+        />
+        <button class="icon-btn" aria-label="外观设置" title="外观设置" @click="showSettings = true">
+          <Settings :size="16" aria-hidden="true" />
+        </button>
         <button
           class="icon-btn"
           :disabled="loading || refreshing"
@@ -66,6 +150,7 @@ onMounted(() => load())
           subtitle="KIMI 5H 剩余量"
           :quota="quota?.ok ? quota.fiveHour : null"
           :loading="loading"
+          :unsupported="quota ? !quota.ok && !!quota.unsupported : false"
           :error="quota && !quota.ok ? quota.error : ''"
         >
           <template #icon><Zap :size="20" /></template>
@@ -75,6 +160,7 @@ onMounted(() => load())
           subtitle="KIMI 7Days 剩余量"
           :quota="quota?.ok ? quota.weekly : null"
           :loading="loading"
+          :unsupported="quota ? !quota.ok && !!quota.unsupported : false"
           :error="quota && !quota.ok ? quota.error : ''"
         >
           <template #icon><CalendarDays :size="20" /></template>
@@ -83,9 +169,19 @@ onMounted(() => load())
 
       <div class="main-grid">
         <ProjectList :projects="projects" :loading="loading" class="col-projects" />
-        <UsageChart :data="weekly" :loading="loading" class="col-chart" />
+        <UsageChart :data="weekly" :loading="loading" :theme="settings.theme" class="col-chart" />
       </div>
     </main>
+
+    <SettingsPanel
+      v-if="showSettings"
+      :settings="settings"
+      :bg-preview="bgPreview"
+      @change="applySettings"
+      @pick-image="pickImage"
+      @clear-image="clearImage"
+      @close="showSettings = false"
+    />
   </div>
 </template>
 

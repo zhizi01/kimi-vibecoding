@@ -26,16 +26,47 @@
   --sans: 'Fira Sans', system-ui, 'Segoe UI', Roboto, sans-serif;
   --mono: 'Fira Code', ui-monospace, Consolas, monospace;
 
+  /* 背景图遮罩颜色（随主题切换） */
+  --mask-rgb: 15, 23, 42;
+  --glow-1: rgba(34, 197, 94, 0.08);
+  --glow-2: rgba(56, 189, 248, 0.07);
+
+  color-scheme: dark;
+
   font-family: var(--sans);
   font-size: 15px;
   line-height: 1.6;
   color: var(--text);
   background: var(--bg);
-  color-scheme: dark;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/*
+ * 亮色主题（ui-ux-pro-max 亮色规范）：
+ * 正文 #0F172A（4.5:1+ 对比度）、次级 #475569、边框可见、卡片不透底
+ */
+:root[data-theme='light'] {
+  --bg: #f1f5f9;
+  --surface: #ffffff;
+  --surface-hover: #f8fafc;
+  --border: #e2e8f0;
+  --text: #0f172a;
+  --text-muted: #475569;
+  --accent: #16a34a;
+  --accent-soft: rgba(22, 163, 74, 0.1);
+  --accent-border: rgba(22, 163, 74, 0.4);
+  --info: #0284c7;
+  --info-soft: rgba(2, 132, 199, 0.1);
+  --shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+
+  --mask-rgb: 241, 245, 249;
+  --glow-1: rgba(34, 197, 94, 0.1);
+  --glow-2: rgba(56, 189, 248, 0.1);
+
+  color-scheme: light;
 }
 
 * {
@@ -47,9 +78,41 @@ body {
   min-width: 320px;
   min-height: 100vh;
   background:
-    radial-gradient(900px 480px at 85% -10%, rgba(34, 197, 94, 0.08), transparent 60%),
-    radial-gradient(700px 420px at -10% 110%, rgba(56, 189, 248, 0.07), transparent 60%),
+    radial-gradient(900px 480px at 85% -10%, var(--glow-1), transparent 60%),
+    radial-gradient(700px 420px at -10% 110%, var(--glow-2), transparent 60%),
     var(--bg);
+  transition:
+    background-color 250ms ease,
+    color 250ms ease;
+}
+
+/* 自定义背景图层：图片 + 可选模糊 + 主题色遮罩 */
+.bg-layer {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+}
+
+.bg-layer img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* 模糊时放大避免边缘透明 */
+  transform: scale(1.05);
+}
+
+.bg-mask {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background-color: rgb(var(--mask-rgb));
+  pointer-events: none;
+}
+
+/* 有背景图时 body 底色让位给图片层 */
+:root[data-bg='true'] body {
+  background: transparent;
 }
 
 #app {

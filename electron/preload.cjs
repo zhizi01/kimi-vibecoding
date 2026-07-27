@@ -13,4 +13,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
 contextBridge.exposeInMainWorld('kimiAPI', {
   // 启动页数据：最近项目、最近 7 天 tokens/代码行数、配额余量
   getLaunchData: () => ipcRenderer.invoke('launch:get-data'),
+  // 外观设置：主题 / 背景图 / 模糊 / 遮罩
+  getSettings: () => ipcRenderer.invoke('settings:get'),
+  saveSettings: (patch) => ipcRenderer.invoke('settings:save', patch),
+  pickBackgroundImage: () => ipcRenderer.invoke('settings:pick-bg-image'),
+  getBackgroundImageData: (filePath) => ipcRenderer.invoke('settings:bg-image-data', filePath),
 })

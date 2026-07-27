@@ -2,6 +2,12 @@ import { app, BrowserWindow, ipcMain } from 'electron'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { getLaunchData } from './services/kimiData.js'
+import {
+  getSettings,
+  saveSettings,
+  pickBackgroundImage,
+  getBackgroundImageData,
+} from './services/settings.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -32,6 +38,13 @@ function createWindow() {
 
 app.whenReady().then(() => {
   ipcMain.handle('launch:get-data', () => getLaunchData())
+  ipcMain.handle('settings:get', () => getSettings())
+  ipcMain.handle('settings:save', (_e, patch) => saveSettings(patch ?? {}))
+  ipcMain.handle('settings:pick-bg-image', (e) => {
+    const win = BrowserWindow.fromWebContents(e.sender)
+    return pickBackgroundImage(win)
+  })
+  ipcMain.handle('settings:bg-image-data', (_e, filePath) => getBackgroundImageData(filePath))
   createWindow()
 
   app.on('activate', () => {

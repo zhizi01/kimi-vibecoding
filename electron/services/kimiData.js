@@ -214,13 +214,13 @@ function parseQuotaRow(raw) {
 async function getQuota() {
   const cred = readJson(path.join(KIMI_HOME, 'credentials', 'kimi-code.json'))
   if (!cred?.access_token) {
-    return { ok: false, error: '未找到登录凭证，请先在 Kimi CLI 中登录' }
+    return { ok: false, unsupported: true, error: '未找到登录凭证，暂不支持查询配额' }
   }
 
   // expires_at 兼容秒 / 毫秒两种格式
   const expiresAt = cred.expires_at > 1e12 ? cred.expires_at : cred.expires_at * 1000
   if (Number.isFinite(expiresAt) && expiresAt < Date.now()) {
-    return { ok: false, error: '登录凭证已过期，请在 Kimi CLI 中重新登录' }
+    return { ok: false, unsupported: true, error: '登录凭证已过期，暂不支持查询配额' }
   }
 
   try {
@@ -228,6 +228,9 @@ async function getQuota() {
       headers: { Authorization: `Bearer ${cred.access_token}` },
       signal: AbortSignal.timeout(15000),
     })
+    if (res.status === 401 || res.status === 403) {
+      return { ok: false, unsupported: true, error: '当前账号 / API Key 暂无配额查询权限' }
+    }
     if (!res.ok) {
       return { ok: false, error: `配额查询失败（HTTP ${res.status}）` }
     }

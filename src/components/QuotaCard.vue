@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { ShieldAlert } from 'lucide-vue-next'
 import { formatResetIn } from '../utils/format.js'
 
 const props = defineProps({
@@ -7,6 +8,7 @@ const props = defineProps({
   subtitle: { type: String, default: '' },
   quota: { type: Object, default: null }, // { limit, used, remaining, resetTime }
   loading: { type: Boolean, default: false },
+  unsupported: { type: Boolean, default: false }, // 无权限等导致的“暂不支持”
   error: { type: String, default: '' },
 })
 
@@ -41,6 +43,14 @@ const levelClass = computed(() => {
     <div v-if="loading" class="quota-skeleton" aria-busy="true">
       <div class="sk sk-number"></div>
       <div class="sk sk-bar"></div>
+    </div>
+
+    <div v-else-if="unsupported" class="quota-unsupported" role="status">
+      <div class="unsupported-head">
+        <ShieldAlert :size="18" aria-hidden="true" />
+        <span class="unsupported-badge">暂不支持</span>
+      </div>
+      <p class="unsupported-detail">{{ error || '当前账号 / API Key 暂无配额查询权限' }}</p>
     </div>
 
     <div v-else-if="error" class="quota-error" role="alert">
@@ -181,6 +191,35 @@ const levelClass = computed(() => {
   border: 1px solid rgba(239, 68, 68, 0.35);
   color: #fca5a5;
   font-size: 13px;
+}
+
+/* “暂不支持”警告态：琥珀色虚线边框，弱化但可见 */
+.quota-unsupported {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px dashed rgba(245, 158, 11, 0.55);
+  background: rgba(245, 158, 11, 0.08);
+}
+
+.unsupported-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--warning);
+}
+
+.unsupported-badge {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.unsupported-detail {
+  font-size: 12px;
+  color: var(--text-muted);
 }
 
 .quota-skeleton {

@@ -6,13 +6,42 @@ import { formatTokens, formatNumber, shortDate } from '../utils/format.js'
 const props = defineProps({
   data: { type: Array, default: () => [] }, // [{ date, tokens, lines }]
   loading: { type: Boolean, default: false },
+  theme: { type: String, default: 'dark' }, // 图表配色随主题切换
 })
+
+const PALETTES = {
+  dark: {
+    axis: '#94a3b8',
+    axisLine: '#334155',
+    splitLine: 'rgba(51, 65, 85, 0.5)',
+    tooltipBg: '#1e293b',
+    tooltipBorder: '#334155',
+    tooltipText: '#f8fafc',
+    bar: 'rgba(56, 189, 248, 0.55)',
+    barHover: 'rgba(56, 189, 248, 0.85)',
+    line: '#22c55e',
+    area: 'rgba(34, 197, 94, 0.2)',
+  },
+  light: {
+    axis: '#475569',
+    axisLine: '#cbd5e1',
+    splitLine: 'rgba(203, 213, 225, 0.7)',
+    tooltipBg: '#ffffff',
+    tooltipBorder: '#e2e8f0',
+    tooltipText: '#0f172a',
+    bar: 'rgba(2, 132, 199, 0.45)',
+    barHover: 'rgba(2, 132, 199, 0.75)',
+    line: '#16a34a',
+    area: 'rgba(22, 163, 74, 0.18)',
+  },
+}
 
 const chartEl = ref(null)
 let chart = null
 let resizeObserver = null
 
 function buildOption(data) {
+  const c = PALETTES[props.theme] ?? PALETTES.dark
   const dates = data.map((d) => shortDate(d.date))
   const tokens = data.map((d) => d.tokens)
   const lines = data.map((d) => d.lines)
@@ -23,16 +52,16 @@ function buildOption(data) {
     legend: {
       top: 4,
       right: 0,
-      textStyle: { color: '#94a3b8', fontSize: 12 },
+      textStyle: { color: c.axis, fontSize: 12 },
       itemWidth: 14,
       itemHeight: 8,
       data: ['Tokens', '代码行数'],
     },
     tooltip: {
       trigger: 'axis',
-      backgroundColor: '#1e293b',
-      borderColor: '#334155',
-      textStyle: { color: '#f8fafc', fontSize: 12, fontFamily: 'Fira Code, monospace' },
+      backgroundColor: c.tooltipBg,
+      borderColor: c.tooltipBorder,
+      textStyle: { color: c.tooltipText, fontSize: 12, fontFamily: 'Fira Code, monospace' },
       formatter(params) {
         const lines = [params[0]?.axisValue ?? '']
         for (const p of params) {
@@ -46,28 +75,28 @@ function buildOption(data) {
       type: 'category',
       data: dates,
       boundaryGap: true,
-      axisLine: { lineStyle: { color: '#334155' } },
+      axisLine: { lineStyle: { color: c.axisLine } },
       axisTick: { show: false },
-      axisLabel: { color: '#94a3b8', fontSize: 11, fontFamily: 'Fira Code, monospace' },
+      axisLabel: { color: c.axis, fontSize: 11, fontFamily: 'Fira Code, monospace' },
     },
     yAxis: [
       {
         type: 'value',
         name: 'Tokens',
-        nameTextStyle: { color: '#94a3b8', fontSize: 11 },
+        nameTextStyle: { color: c.axis, fontSize: 11 },
         axisLabel: {
-          color: '#94a3b8',
+          color: c.axis,
           fontSize: 11,
           fontFamily: 'Fira Code, monospace',
           formatter: (v) => formatTokens(v),
         },
-        splitLine: { lineStyle: { color: 'rgba(51, 65, 85, 0.5)' } },
+        splitLine: { lineStyle: { color: c.splitLine } },
       },
       {
         type: 'value',
         name: '行数',
-        nameTextStyle: { color: '#94a3b8', fontSize: 11 },
-        axisLabel: { color: '#94a3b8', fontSize: 11, fontFamily: 'Fira Code, monospace' },
+        nameTextStyle: { color: c.axis, fontSize: 11 },
+        axisLabel: { color: c.axis, fontSize: 11, fontFamily: 'Fira Code, monospace' },
         splitLine: { show: false },
       },
     ],
@@ -78,8 +107,8 @@ function buildOption(data) {
         yAxisIndex: 1,
         data: lines,
         barWidth: '42%',
-        itemStyle: { color: 'rgba(56, 189, 248, 0.55)', borderRadius: [4, 4, 0, 0] },
-        emphasis: { itemStyle: { color: 'rgba(56, 189, 248, 0.85)' } },
+        itemStyle: { color: c.bar, borderRadius: [4, 4, 0, 0] },
+        emphasis: { itemStyle: { color: c.barHover } },
       },
       {
         name: 'Tokens',
@@ -88,10 +117,10 @@ function buildOption(data) {
         data: tokens,
         symbol: 'circle',
         symbolSize: 7,
-        lineStyle: { width: 2.5, color: '#22c55e' },
-        itemStyle: { color: '#22c55e', borderColor: '#0f172a', borderWidth: 2 },
+        lineStyle: { width: 2.5, color: c.line },
+        itemStyle: { color: c.line, borderColor: c.tooltipBg, borderWidth: 2 },
         // 趋势图填充 20% 透明度（ui-ux-pro-max 图表规范）
-        areaStyle: { color: 'rgba(34, 197, 94, 0.2)' },
+        areaStyle: { color: c.area },
         emphasis: { scale: 1.4 },
       },
     ],
@@ -112,7 +141,7 @@ async function render() {
 
 onMounted(() => render())
 
-watch([() => props.data, () => props.loading], () => render(), { deep: true })
+watch([() => props.data, () => props.loading, () => props.theme], () => render(), { deep: true })
 
 onBeforeUnmount(() => {
   resizeObserver?.disconnect()
