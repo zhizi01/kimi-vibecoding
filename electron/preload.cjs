@@ -16,6 +16,8 @@ contextBridge.exposeInMainWorld('kimiAPI', {
   // 外观设置：主题 / 背景图 / 模糊 / 遮罩
   getSettings: () => ipcRenderer.invoke('settings:get'),
   saveSettings: (patch) => ipcRenderer.invoke('settings:save', patch),
+  // 立即保存（fire-and-forget），用于页面卸载前冲刷
+  saveSettingsNow: (patch) => ipcRenderer.send('settings:save-now', patch),
   pickBackgroundImage: () => ipcRenderer.invoke('settings:pick-bg-image'),
   getBackgroundImageData: (filePath) => ipcRenderer.invoke('settings:bg-image-data', filePath),
   // API 授权测试

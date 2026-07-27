@@ -1,8 +1,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { app, dialog } from 'electron'
+import { dialog } from 'electron'
+import { storeFile, migrateFromUserData } from './storeDir.js'
 
-// 启动页外观设置，持久化到 userData/settings.json
+// 外观与授权设置，持久化到 ~/Documents/.kimi-vibecoding/config.json
 const DEFAULTS = {
   theme: 'dark', // 'dark' | 'light'
   scheme: 'emerald', // 'emerald' | 'indigo' | 'ocean' | 'sunset'
@@ -15,6 +16,27 @@ const DEFAULTS = {
   apiKey: '',
 }
 
+function configFile() {
+  migrateFromUserData('config.json')
+  return storeFile('config.json')
+}
+
+export function getSettings() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(configFile(), 'utf-8'))
+    return { ...DEFAULTS, ...raw }
+  } catch {
+    return { ...DEFAULTS }
+  }
+}
+
+export function saveSettings(patch) {
+  const next = { ...getSettings(), ...patch }
+  // storeFile 已确保目录存在；写失败时抛出，避免“看似保存成功”
+  fs.writeFileSync(configFile(), JSON.stringify(next, null, 2), 'utf-8')
+  return next
+}
+
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024
 const IMAGE_MIME = {
   '.png': 'image/png',
@@ -24,29 +46,6 @@ const IMAGE_MIME = {
   '.gif': 'image/gif',
   '.svg': 'image/svg+xml',
   '.bmp': 'image/bmp',
-}
-
-function settingsFile() {
-  return path.join(app.getPath('userData'), 'settings.json')
-}
-
-export function getSettings() {
-  try {
-    const raw = JSON.parse(fs.readFileSync(settingsFile(), 'utf-8'))
-    return { ...DEFAULTS, ...raw }
-  } catch {
-    return { ...DEFAULTS }
-  }
-}
-
-export function saveSettings(patch) {
-  const next = { ...getSettings(), ...patch }
-  try {
-    fs.writeFileSync(settingsFile(), JSON.stringify(next, null, 2), 'utf-8')
-  } catch {
-    // 写入失败不阻塞界面，设置仅在本次会话生效
-  }
-  return next
 }
 
 export async function pickBackgroundImage(win) {

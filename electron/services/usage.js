@@ -1,13 +1,14 @@
 import fs from 'node:fs'
-import path from 'node:path'
-import { app } from 'electron'
+import { storeFile, migrateFromUserData } from './storeDir.js'
 
-// 用量账本：本软件内每一次 API 调用的实际消耗，JSONL 追加写入 userData/usage.jsonl
+// 用量账本：本软件内每一次 API 调用的实际消耗，
+// JSONL 追加写入 ~/Documents/.kimi-vibecoding/usage.jsonl
 // 记录格式: { time, projectId, model, input, output, lines }
 const DAY_MS = 24 * 60 * 60 * 1000
 
 function ledgerFile() {
-  return path.join(app.getPath('userData'), 'usage.jsonl')
+  migrateFromUserData('usage.jsonl')
+  return storeFile('usage.jsonl')
 }
 
 // 供后续聊天/编辑功能调用：记录一次 API 实际用量

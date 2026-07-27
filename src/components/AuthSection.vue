@@ -63,7 +63,7 @@ async function test() {
         spellcheck="false"
         @input="apply({ apiKey: $event.target.value })"
       />
-      <p class="hint">Key 仅保存在本机 userData/settings.json，不会上传到任何第三方</p>
+      <p class="hint">Key 仅保存在本机 Documents/.kimi-vibecoding/config.json，不会上传到任何第三方</p>
     </div>
 
     <div class="field">

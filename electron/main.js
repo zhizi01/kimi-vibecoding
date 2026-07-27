@@ -41,6 +41,8 @@ app.whenReady().then(() => {
   ipcMain.handle('launch:get-data', () => getLaunchData())
   ipcMain.handle('settings:get', () => getSettings())
   ipcMain.handle('settings:save', (_e, patch) => saveSettings(patch ?? {}))
+  // 页面卸载前的立即保存通道（防抖未触发时兜底，防止配置丢失）
+  ipcMain.on('settings:save-now', (_e, patch) => saveSettings(patch ?? {}))
   ipcMain.handle('settings:pick-bg-image', (e) => {
     const win = BrowserWindow.fromWebContents(e.sender)
     return pickBackgroundImage(win)

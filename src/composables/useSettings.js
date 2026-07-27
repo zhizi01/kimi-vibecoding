@@ -21,6 +21,14 @@ function persist() {
   }, 300)
 }
 
+// 页面卸载时立即冲刷未落盘的修改，防止防抖窗口内丢配置
+window.addEventListener('beforeunload', () => {
+  if (!saveTimer) return
+  clearTimeout(saveTimer)
+  saveTimer = null
+  window.kimiAPI.saveSettingsNow({ ...settings })
+})
+
 async function refreshBgPreview() {
   bgPreview.value = settings.bgImage
     ? (await window.kimiAPI.getBackgroundImageData(settings.bgImage)) ?? ''

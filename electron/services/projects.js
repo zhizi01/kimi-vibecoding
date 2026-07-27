@@ -1,11 +1,13 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
-import { app, dialog } from 'electron'
+import { dialog } from 'electron'
+import { storeFile, migrateFromUserData } from './storeDir.js'
 
-// 项目注册表：本软件内打开过的项目，持久化到 userData/projects.json
+// 项目注册表：本软件内打开过的项目，持久化到 ~/Documents/.kimi-vibecoding/projects.json
 function registryFile() {
-  return path.join(app.getPath('userData'), 'projects.json')
+  migrateFromUserData('projects.json')
+  return storeFile('projects.json')
 }
 
 function load() {
