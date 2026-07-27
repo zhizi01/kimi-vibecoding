@@ -1,6 +1,6 @@
 <script setup>
 import { onMounted, onBeforeUnmount, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { useRouter, RouterLink } from 'vue-router'
 import { RefreshCw, Zap, CalendarDays, Terminal, KeyRound, Settings, Github } from 'lucide-vue-next'
 import QuotaCard from '../components/QuotaCard.vue'
 import ProjectList from '../components/ProjectList.vue'
@@ -45,6 +45,12 @@ async function removeProject(id) {
 // 外链经主进程 shell.openExternal 交给系统浏览器
 function openExternal(url) {
   window.kimiAPI.openExternal(url)
+}
+
+const router = useRouter()
+
+function openProject(id) {
+  router.push(`/project/${id}`)
 }
 
 let unsubscribeQuota = null
@@ -130,6 +136,7 @@ onBeforeUnmount(() => unsubscribeQuota?.())
           :loading="loading"
           @add="addProject"
           @remove="removeProject"
+          @open="openProject"
         />
       </div>
 

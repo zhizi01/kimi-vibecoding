@@ -2,7 +2,16 @@ import { app, BrowserWindow, ipcMain, shell } from 'electron'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { getLaunchData, testAuth, getQuota } from './services/kimiData.js'
-import { pickAndAddProject, removeProject } from './services/projects.js'
+import { pickAndAddProject, removeProject, listProjects } from './services/projects.js'
+import { listDir } from './services/files.js'
+import {
+  listSessions,
+  getSession,
+  createSession,
+  deleteSession,
+} from './services/sessions.js'
+import { sendChat } from './services/chat.js'
+import { aggregateUsage } from './services/usage.js'
 import {
   getSettings,
   saveSettings,
@@ -67,6 +76,25 @@ app.whenReady().then(() => {
   // 外链一律交给系统浏览器打开
   ipcMain.handle('app:open-external', (_e, url) => {
     if (typeof url === 'string' && /^https?:\/\//.test(url)) shell.openExternal(url)
+  })
+
+  // ===== 工程页 =====
+  ipcMain.handle('projects:list', () => listProjects())
+  ipcMain.handle('files:list', (_e, dirPath, rootPath) => listDir(dirPath, rootPath))
+  ipcMain.handle('sessions:list', (_e, projectId) => listSessions(projectId))
+  ipcMain.handle('sessions:get', (_e, projectId, sessionId) => getSession(projectId, sessionId))
+  ipcMain.handle('sessions:create', (_e, projectId) => createSession(projectId))
+  ipcMain.handle('sessions:delete', (_e, projectId, sessionId) =>
+    deleteSession(projectId, sessionId)
+  )
+  ipcMain.handle('chat:send', (_e, payload) => sendChat(payload))
+  ipcMain.handle('usage:project-stats', (_e, projectId) => {
+    const { byProject } = aggregateUsage()
+    const agg = byProject.get(projectId)
+    return {
+      totalTokens: agg?.totalTokens ?? 0,
+      totalLines: agg?.totalLines ?? 0,
+    }
   })
   createWindow()
   startQuotaPolling()

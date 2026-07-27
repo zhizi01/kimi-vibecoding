@@ -64,15 +64,17 @@ function last7DayKeys() {
 // 聚合：项目维度总 tokens + 最近 7 天 tokens/代码行数
 export function aggregateUsage() {
   const entries = readUsageEntries()
-  const byProject = new Map() // projectId -> { totalTokens, lastActive }
+  const byProject = new Map() // projectId -> { totalTokens, totalLines, lastActive }
   const dayKeys = last7DayKeys()
   const daySet = new Set(dayKeys)
   const daily = new Map(dayKeys.map((k) => [k, { tokens: 0, lines: 0 }]))
 
   for (const e of entries) {
     const tokens = (Number(e.input) || 0) + (Number(e.output) || 0)
-    const agg = byProject.get(e.projectId) ?? { totalTokens: 0, lastActive: 0 }
+    const lines = Number(e.lines) || 0
+    const agg = byProject.get(e.projectId) ?? { totalTokens: 0, totalLines: 0, lastActive: 0 }
     agg.totalTokens += tokens
+    agg.totalLines += lines
     if (e.time) agg.lastActive = Math.max(agg.lastActive, e.time)
     byProject.set(e.projectId, agg)
 
@@ -80,7 +82,7 @@ export function aggregateUsage() {
       const key = localDayKey(e.time)
       if (daySet.has(key)) {
         daily.get(key).tokens += tokens
-        daily.get(key).lines += Number(e.lines) || 0
+        daily.get(key).lines += lines
       }
     }
   }

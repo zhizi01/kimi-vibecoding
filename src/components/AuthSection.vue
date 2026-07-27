@@ -31,7 +31,7 @@ async function test() {
   <div class="section">
     <header class="section-head">
       <h2>授权</h2>
-      <p class="section-desc">本工具独立配置的 API 授权，与 Kimi CLI 无关</p>
+      <p class="section-desc">本工具独立配置的 API 授权，与 Kimi CLI 无关。</p>
     </header>
 
     <div class="field">
@@ -63,7 +63,7 @@ async function test() {
         spellcheck="false"
         @input="apply({ apiKey: $event.target.value })"
       />
-      <p class="hint">Key 仅保存在本机 Documents/.kimi-vibecoding/config.json，不会上传到任何第三方</p>
+      <p class="hint">Key 仅保存在本机 Documents/.kimi-vibecoding/config.json，不会上传到任何第三方，但不能保证不会被银狐木马窃取。</p>
     </div>
 
     <div class="field">

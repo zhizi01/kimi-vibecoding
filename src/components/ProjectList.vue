@@ -6,7 +6,7 @@ defineProps({
   projects: { type: Array, default: () => [] },
   loading: { type: Boolean, default: false },
 })
-const emit = defineEmits(['add', 'remove'])
+const emit = defineEmits(['add', 'remove', 'open'])
 </script>
 
 <template>
@@ -30,7 +30,15 @@ const emit = defineEmits(['add', 'remove'])
     </div>
 
     <ul v-else class="list">
-      <li v-for="p in projects" :key="p.id" class="row clickable" tabindex="0" :title="p.root">
+      <li
+        v-for="p in projects"
+        :key="p.id"
+        class="row clickable"
+        tabindex="0"
+        :title="p.root"
+        @click="emit('open', p.id)"
+        @keydown.enter="emit('open', p.id)"
+      >
         <span class="folder" aria-hidden="true"><FolderGit2 :size="18" /></span>
         <div class="meta">
           <p class="name">{{ p.name }}</p>

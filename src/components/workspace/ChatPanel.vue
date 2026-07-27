@@ -1,0 +1,265 @@
+<script setup>
+import { nextTick, ref, watch } from 'vue'
+import { Send, LoaderCircle, Bot, User, MessageSquare } from 'lucide-vue-next'
+
+const props = defineProps({
+  session: { type: Object, default: null }, // { id, title, messages }
+  sending: { type: Boolean, default: false },
+  error: { type: String, default: '' },
+})
+const emit = defineEmits(['send'])
+
+const draft = ref('')
+const listEl = ref(null)
+
+function submit() {
+  const text = draft.value.trim()
+  if (!text || props.sending || !props.session) return
+  emit('send', text)
+  draft.value = ''
+}
+
+async function scrollToBottom() {
+  await nextTick()
+  if (listEl.value) listEl.value.scrollTop = listEl.value.scrollHeight
+}
+
+watch(
+  () => [props.session?.id, props.session?.messages?.length],
+  () => scrollToBottom()
+)
+</script>
+
+<template>
+  <div class="chat-panel">
+    <!-- 顶部：会话名 -->
+    <header class="chat-head">
+      <h2 class="session-title">{{ session?.title ?? '未选择会话' }}</h2>
+    </header>
+
+    <!-- 消息区 -->
+    <div ref="listEl" class="messages">
+      <div v-if="!session" class="placeholder">
+        <MessageSquare :size="28" aria-hidden="true" />
+        <p>从左侧选择或新建一个会话开始</p>
+      </div>
+      <div v-else-if="!session.messages.length" class="placeholder">
+        <Bot :size="28" aria-hidden="true" />
+        <p>在下方输入任务，回车发送</p>
+      </div>
+
+      <div
+        v-for="(m, i) in session?.messages ?? []"
+        :key="i"
+        class="msg"
+        :class="m.role"
+      >
+        <span class="avatar" aria-hidden="true">
+          <User v-if="m.role === 'user'" :size="14" />
+          <Bot v-else :size="14" />
+        </span>
+        <div class="bubble">
+          <p class="content">{{ m.content }}</p>
+        </div>
+      </div>
+
+      <div v-if="sending" class="msg assistant">
+        <span class="avatar" aria-hidden="true"><Bot :size="14" /></span>
+        <div class="bubble thinking">
+          <LoaderCircle :size="14" class="spin" aria-hidden="true" />
+          <span>思考中…</span>
+        </div>
+      </div>
+    </div>
+
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
+
+    <!-- 底部：任务发送区 -->
+    <div class="composer">
+      <textarea
+        v-model="draft"
+        class="input"
+        rows="2"
+        placeholder="输入任务，Enter 发送，Shift+Enter 换行"
+        :disabled="!session || sending"
+        aria-label="任务输入框"
+        @keydown.enter.exact.prevent="submit"
+      ></textarea>
+      <button
+        class="send-btn"
+        :disabled="!session || sending || !draft.trim()"
+        aria-label="发送"
+        @click="submit"
+      >
+        <Send :size="16" aria-hidden="true" />
+      </button>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.chat-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.chat-head {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.session-title {
+  font-size: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.placeholder {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.msg {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.msg.user {
+  flex-direction: row-reverse;
+}
+
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  background: var(--surface-hover);
+  color: var(--text-muted);
+}
+
+.msg.user .avatar {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.bubble {
+  max-width: 78%;
+  padding: 10px 13px;
+  border-radius: 12px;
+  background: var(--surface-hover);
+  border: 1px solid var(--border);
+}
+
+.msg.user .bubble {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+}
+
+.content {
+  font-size: 13.5px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.bubble.thinking {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.spin {
+  animation: spin 900ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.error {
+  margin: 0 18px 8px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  color: #fca5a5;
+  font-size: 12.5px;
+}
+
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 12px 18px 14px;
+  border-top: 1px solid var(--border);
+}
+
+.input {
+  flex: 1;
+  resize: none;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-hover);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 13.5px;
+  line-height: 1.5;
+  outline: none;
+  transition: border-color 200ms ease;
+}
+
+.input:focus {
+  border-color: var(--accent-border);
+}
+
+.input:disabled {
+  opacity: 0.55;
+}
+
+.send-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: #fff;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: opacity 200ms ease;
+}
+
+.send-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+</style>

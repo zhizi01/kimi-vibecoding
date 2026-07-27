@@ -33,4 +33,14 @@ contextBridge.exposeInMainWorld('kimiAPI', {
   removeProject: (id) => ipcRenderer.invoke('projects:remove', id),
   // 用系统浏览器打开外链
   openExternal: (url) => ipcRenderer.invoke('app:open-external', url),
+  // 工程页
+  listProjects: () => ipcRenderer.invoke('projects:list'),
+  listFiles: (dirPath, rootPath) => ipcRenderer.invoke('files:list', dirPath, rootPath),
+  listSessions: (projectId) => ipcRenderer.invoke('sessions:list', projectId),
+  getSession: (projectId, sessionId) => ipcRenderer.invoke('sessions:get', projectId, sessionId),
+  createSession: (projectId) => ipcRenderer.invoke('sessions:create', projectId),
+  deleteSession: (projectId, sessionId) =>
+    ipcRenderer.invoke('sessions:delete', projectId, sessionId),
+  sendChat: (payload) => ipcRenderer.invoke('chat:send', payload),
+  getProjectStats: (projectId) => ipcRenderer.invoke('usage:project-stats', projectId),
 })
