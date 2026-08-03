@@ -6,18 +6,8 @@ const props = defineProps({
   session: { type: Object, default: null }, // { id, title, messages }
   sending: { type: Boolean, default: false },
   error: { type: String, default: '' },
-  approval: { type: String, default: 'smart' }, // 'manual' | 'smart' | 'none'
-  model: { type: String, default: 'k3-256k' },
-  models: { type: Array, default: () => [] },
 })
-const emit = defineEmits(['send', 'update:approval', 'update:model'])
-
-// 审批方式三选（暂为持久化偏好，供后续工具执行流使用）
-const approvalOptions = [
-  { key: 'manual', label: '手动审批' },
-  { key: 'smart', label: '智能审批' },
-  { key: 'none', label: '无需审批' },
-]
+const emit = defineEmits(['send'])
 
 const draft = ref('')
 const listEl = ref(null)
@@ -84,7 +74,7 @@ watch(
 
     <p v-if="error" class="error" role="alert">{{ error }}</p>
 
-    <!-- 底部：任务发送区，输入框拉满，下方工具条左审批右模型+发送 -->
+    <!-- 底部：任务发送区，输入框拉满，发送按钮随行 -->
     <div class="composer panel-bg">
       <textarea
         v-model="draft"
@@ -95,40 +85,15 @@ watch(
         aria-label="任务输入框"
         @keydown.enter.exact.prevent="submit"
       ></textarea>
-      <div class="composer-bar">
-        <div class="approval" role="radiogroup" aria-label="审批方式">
-          <button
-            v-for="o in approvalOptions"
-            :key="o.key"
-            class="ap-btn"
-            :class="{ active: approval === o.key }"
-            role="radio"
-            :aria-checked="approval === o.key"
-            @click="emit('update:approval', o.key)"
-          >
-            {{ o.label }}
-          </button>
-        </div>
-        <div class="tools">
-          <select
-            class="model-select"
-            :value="model"
-            aria-label="模型选择"
-            @change="emit('update:model', $event.target.value)"
-          >
-            <option v-for="m in models" :key="m" :value="m">{{ m }}</option>
-          </select>
-          <button
-            class="send-btn"
-            :disabled="!session || sending || !draft.trim()"
-            aria-label="发送"
-            title="发送"
-            @click="submit"
-          >
-            <Send :size="15" aria-hidden="true" />
-          </button>
-        </div>
-      </div>
+      <button
+        class="send-btn"
+        :disabled="!session || sending || !draft.trim()"
+        aria-label="发送"
+        title="发送"
+        @click="submit"
+      >
+        <Send :size="16" aria-hidden="true" />
+      </button>
     </div>
   </div>
 </template>
@@ -251,75 +216,11 @@ watch(
 /* 发送区：齐平铺底，背景 / 模糊由 .panel-bg 提供 */
 .composer {
   display: flex;
-  flex-direction: column;
+  align-items: flex-end;
   gap: 10px;
-  padding: 12px 14px 10px;
+  padding: 12px 14px;
   border-top: 1px solid var(--border);
   flex-shrink: 0;
-}
-
-.composer-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-/* 审批方式三选：分段控件 */
-.approval {
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  background: var(--surface-hover);
-}
-
-.ap-btn {
-  padding: 4px 10px;
-  border: none;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--text-muted);
-  font-family: var(--sans);
-  font-size: 12px;
-  cursor: pointer;
-  transition:
-    background-color 150ms ease,
-    color 150ms ease;
-}
-
-.ap-btn:hover {
-  color: var(--text);
-}
-
-.ap-btn.active {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.tools {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.model-select {
-  height: 30px;
-  padding: 0 8px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--surface-hover);
-  color: var(--text);
-  font-family: var(--mono);
-  font-size: 12px;
-  outline: none;
-  cursor: pointer;
-  transition: border-color 200ms ease;
-}
-
-.model-select:focus {
-  border-color: var(--accent-border);
 }
 
 .input {
@@ -349,8 +250,8 @@ watch(
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
   border: none;
   border-radius: 9px;
   background: linear-gradient(135deg, var(--accent), var(--accent-2));

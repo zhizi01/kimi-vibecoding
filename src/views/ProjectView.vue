@@ -212,20 +212,18 @@ onBeforeUnmount(() => unsubscribeQuota?.())
       </section>
     </aside>
 
-    <!-- 主区域：对话视为背景，发送区与状态栏齐平铺底 -->
+    <!-- 主区域：对话视为背景，发送区与 CODING 条齐平铺底 -->
     <main class="main">
-      <ChatPanel
-        :session="session"
-        :sending="sending"
-        :error="chatError"
+      <ChatPanel :session="session" :sending="sending" :error="chatError" @send="send" />
+      <StatusBar
+        :stats="stats"
+        :quota="quota"
         :approval="settings.approvalMode"
         :model="settings.model"
         :models="models"
-        @send="send"
         @update:approval="apply({ approvalMode: $event })"
         @update:model="apply({ model: $event })"
       />
-      <StatusBar :stats="stats" :quota="quota" />
     </main>
   </div>
 </template>
