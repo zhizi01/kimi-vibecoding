@@ -1,6 +1,8 @@
 import fs from 'node:fs'
+import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+import { previewKind, mimeOf, isBinaryBuffer, TEXT_MAX, MEDIA_MAX } from './files.js'
 
 const run = promisify(execFile)
 
@@ -147,5 +149,34 @@ export async function gitPush(root) {
     return { ok: true, output: `${stdout}${stderr}`.trim() }
   } catch (err) {
     return { ok: false, error: err?.stderr?.trim() || err?.message || '推送失败' }
+  }
+}
+
+// 读取某次提交中的文件内容用于预览（git show <ref>:<path>，buffer 取出再按类型编码）
+export async function showCommittedFile(root, ref, relPath) {
+  if (!/^[0-9a-f]{4,40}$/i.test(ref ?? '')) return { ok: false, error: '非法提交引用' }
+  const kind = previewKind(relPath)
+  try {
+    const { stdout, stderr } = await run('git', ['-C', root, 'show', `${ref}:${relPath}`], {
+      timeout: 15000,
+      maxBuffer: MEDIA_MAX + 1024 * 1024,
+      encoding: 'buffer',
+    })
+    const buf = stdout
+    if (kind === 'text') {
+      if (buf.length > TEXT_MAX) return { ok: false, error: '文件过大（>2MB），不支持预览' }
+      if (isBinaryBuffer(buf)) return { ok: false, error: '二进制文件，不支持预览' }
+      return { ok: true, kind, name: path.basename(relPath), content: buf.toString('utf-8') }
+    }
+    if (buf.length > MEDIA_MAX) return { ok: false, error: '媒体文件过大（>20MB），不支持预览' }
+    return {
+      ok: true,
+      kind,
+      name: path.basename(relPath),
+      dataUrl: `data:${mimeOf(relPath)};base64,${buf.toString('base64')}`,
+    }
+  } catch (err) {
+    const detail = err?.stderr?.toString().trim()
+    return { ok: false, error: detail || '读取提交文件失败' }
   }
 }

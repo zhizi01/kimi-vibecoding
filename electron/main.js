@@ -3,15 +3,15 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { getLaunchData, testAuth, getQuota } from './services/kimiData.js'
 import { pickAndAddProject, removeProject, listProjects } from './services/projects.js'
-import { listDir } from './services/files.js'
+import { listDir, readWorkFile, writeWorkFile } from './services/files.js'
 import {
   listSessions,
   getSession,
   createSession,
   deleteSession,
 } from './services/sessions.js'
-import { sendChat, listModels } from './services/chat.js'
-import { getGitStatus, getGitLog, gitCommit, gitRevert, gitPush } from './services/git.js'
+import { sendChat, sendChatStream, listModels } from './services/chat.js'
+import { getGitStatus, getGitLog, gitCommit, gitRevert, gitPush, showCommittedFile } from './services/git.js'
 import { aggregateUsage } from './services/usage.js'
 import {
   getSettings,
@@ -95,12 +95,19 @@ app.whenReady().then(() => {
     deleteSession(projectId, sessionId)
   )
   ipcMain.handle('chat:send', (_e, payload) => sendChat(payload))
+  // 流式回答：SSE 块经 chat:event 推回渲染进程
+  ipcMain.handle('chat:send-stream', (e, payload) =>
+    sendChatStream(payload, (msg) => e.sender.send('chat:event', msg))
+  )
   ipcMain.handle('chat:models', () => listModels())
   ipcMain.handle('git:status', (_e, root) => getGitStatus(root))
   ipcMain.handle('git:log', (_e, root) => getGitLog(root))
   ipcMain.handle('git:commit', (_e, root, message) => gitCommit(root, message))
   ipcMain.handle('git:revert', (_e, root) => gitRevert(root))
   ipcMain.handle('git:push', (_e, root) => gitPush(root))
+  ipcMain.handle('git:show-file', (_e, root, ref, rel) => showCommittedFile(root, ref, rel))
+  ipcMain.handle('files:read-work', (_e, root, rel) => readWorkFile(root, rel))
+  ipcMain.handle('files:write-work', (_e, root, rel, content) => writeWorkFile(root, rel, content))
   ipcMain.handle('usage:project-stats', (_e, projectId) => {
     const { byProject } = aggregateUsage()
     const agg = byProject.get(projectId)

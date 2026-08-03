@@ -12,6 +12,7 @@ import {
   Upload,
 } from 'lucide-vue-next'
 import { formatRelative } from '../../utils/format.js'
+import FilePreviewDialog from './FilePreviewDialog.vue'
 
 // GIT 面板：首个节点为“正在修改的文件”（可撤回 / 提交），其下为提交记录，均可展开查看文件
 const props = defineProps({
@@ -29,6 +30,12 @@ const acting = ref(false)
 const actionError = ref('')
 const pushing = ref(false)
 const pushError = ref('')
+
+// 文件预览：{ type: 'worktree'|'commit', path, hash?, shortHash? }
+const preview = ref(null)
+const openWorktreeFile = (c) => (preview.value = { type: 'worktree', path: c.path })
+const openCommitFile = (c, f) =>
+  (preview.value = { type: 'commit', hash: c.hash, shortHash: c.shortHash, path: f.path })
 
 async function load() {
   if (!props.project || props.project.missing) {
@@ -199,7 +206,16 @@ async function doPush() {
             </span>
           </div>
           <div v-if="isOpen('worktree')" class="files">
-            <div v-for="c in changes" :key="c.x + c.y + c.path" class="file-row" :title="c.path">
+            <div
+              v-for="c in changes"
+              :key="c.x + c.y + c.path"
+              class="file-row clickable"
+              :title="`${c.path}（点击预览）`"
+              role="button"
+              tabindex="0"
+              @click="openWorktreeFile(c)"
+              @keydown.enter="openWorktreeFile(c)"
+            >
               <span class="tag mono" :class="tagClass(tagOf(c)[0])">{{ tagOf(c) }}</span>
               <span class="path">{{ c.path }}</span>
             </div>
@@ -231,7 +247,16 @@ async function doPush() {
             <span v-else class="push-tag cloud" title="已推送到远程">云端</span>
           </div>
           <div v-if="isOpen(c.hash)" class="files">
-            <div v-for="f in c.files" :key="f.status + f.path" class="file-row" :title="f.path">
+            <div
+              v-for="f in c.files"
+              :key="f.status + f.path"
+              class="file-row clickable"
+              :title="`${f.path}（点击预览该提交版本）`"
+              role="button"
+              tabindex="0"
+              @click="openCommitFile(c, f)"
+              @keydown.enter="openCommitFile(c, f)"
+            >
               <span class="tag mono" :class="tagClass(f.status)">{{ f.status }}</span>
               <span class="path">{{ f.path }}</span>
             </div>
@@ -240,6 +265,15 @@ async function doPush() {
         </div>
       </template>
     </div>
+
+    <!-- 文件预览浮窗 -->
+    <FilePreviewDialog
+      v-if="preview"
+      :root="project.root"
+      :source="preview"
+      @close="preview = null"
+      @saved="load"
+    />
 
     <!-- 提交 / 撤回 Dialog -->
     <Teleport to="body">
@@ -558,6 +592,10 @@ async function doPush() {
 
 .file-row:hover {
   background: var(--surface-hover);
+}
+
+.file-row.clickable {
+  cursor: pointer;
 }
 
 .file-row.none {

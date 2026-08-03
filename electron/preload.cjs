@@ -43,11 +43,21 @@ contextBridge.exposeInMainWorld('kimiAPI', {
   deleteSession: (projectId, sessionId) =>
     ipcRenderer.invoke('sessions:delete', projectId, sessionId),
   sendChat: (payload) => ipcRenderer.invoke('chat:send', payload),
+  // 流式回答：块事件通过 chat:event 推送，invoke 结束时返回最终结果
+  sendChatStream: (payload) => ipcRenderer.invoke('chat:send-stream', payload),
+  onChatEvent: (callback) => {
+    const listener = (_e, data) => callback(data)
+    ipcRenderer.on('chat:event', listener)
+    return () => ipcRenderer.removeListener('chat:event', listener)
+  },
   listChatModels: () => ipcRenderer.invoke('chat:models'),
   getGitStatus: (root) => ipcRenderer.invoke('git:status', root),
   getGitLog: (root) => ipcRenderer.invoke('git:log', root),
   gitCommit: (root, message) => ipcRenderer.invoke('git:commit', root, message),
   gitRevert: (root) => ipcRenderer.invoke('git:revert', root),
   gitPush: (root) => ipcRenderer.invoke('git:push', root),
+  showCommittedFile: (root, ref, rel) => ipcRenderer.invoke('git:show-file', root, ref, rel),
+  readWorkFile: (root, rel) => ipcRenderer.invoke('files:read-work', root, rel),
+  writeWorkFile: (root, rel, content) => ipcRenderer.invoke('files:write-work', root, rel, content),
   getProjectStats: (projectId) => ipcRenderer.invoke('usage:project-stats', projectId),
 })
