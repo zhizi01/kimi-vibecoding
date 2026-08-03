@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
 import { Coins, Code2, Zap, CalendarDays } from 'lucide-vue-next'
-import { formatTokens, formatNumber, formatResetIn } from '../../utils/format.js'
+import { formatTokens, formatNumber } from '../../utils/format.js'
 
 // 底部 CODING 条（两行）：上行 审批方式 + 模型选择，下行 项目 Tokens/Lines + 5H/7D 配额与重置倒计时进度条
 const props = defineProps({
@@ -88,44 +88,44 @@ const p7 = computed(() => resetProgress(props.quota?.weekly, WINDOWS.weekly))
 
       <div class="group">
         <template v-if="quota?.ok">
-          <span class="item" title="5 小时滚动窗口剩余与重置倒计时">
-            <Zap :size="13" aria-hidden="true" />
-            <span class="label">5H</span>
-            <span class="mono value accent">{{ quota.fiveHour?.remaining ?? '—' }}</span>
-            <span class="label">/ {{ quota.fiveHour?.limit ?? '—' }}</span>
-            <template v-if="p5 !== null">
-              <span
-                class="reset-bar"
-                role="progressbar"
-                aria-label="5 小时窗口重置倒计时"
-                :aria-valuenow="Math.round(p5 * 100)"
-                aria-valuemin="0"
-                aria-valuemax="100"
-              >
-                <span class="fill" :style="{ width: `${p5 * 100}%` }"></span>
-              </span>
-              <span class="label countdown">{{ formatResetIn(quota.fiveHour?.resetTime) }}</span>
-            </template>
+          <span class="item quota-item" title="5 小时滚动窗口剩余与重置倒计时">
+            <span class="q-row">
+              <Zap :size="13" aria-hidden="true" />
+              <span class="label">5H</span>
+              <span class="mono value accent">{{ quota.fiveHour?.remaining ?? '—' }}</span>
+              <span class="label">/ {{ quota.fiveHour?.limit ?? '—' }}</span>
+            </span>
+            <span
+              v-if="p5 !== null"
+              class="reset-bar"
+              role="progressbar"
+              aria-label="5 小时窗口重置倒计时"
+              :aria-valuenow="Math.round(p5 * 100)"
+              aria-valuemin="0"
+              aria-valuemax="100"
+            >
+              <span class="fill" :style="{ width: `${p5 * 100}%` }"></span>
+            </span>
           </span>
           <span class="divider" aria-hidden="true"></span>
-          <span class="item" title="每周配额剩余与重置倒计时">
-            <CalendarDays :size="13" aria-hidden="true" />
-            <span class="label">7D</span>
-            <span class="mono value accent">{{ quota.weekly?.remaining ?? '—' }}</span>
-            <span class="label">/ {{ quota.weekly?.limit ?? '—' }}</span>
-            <template v-if="p7 !== null">
-              <span
-                class="reset-bar"
-                role="progressbar"
-                aria-label="每周配额重置倒计时"
-                :aria-valuenow="Math.round(p7 * 100)"
-                aria-valuemin="0"
-                aria-valuemax="100"
-              >
-                <span class="fill" :style="{ width: `${p7 * 100}%` }"></span>
-              </span>
-              <span class="label countdown">{{ formatResetIn(quota.weekly?.resetTime) }}</span>
-            </template>
+          <span class="item quota-item" title="每周配额剩余与重置倒计时">
+            <span class="q-row">
+              <CalendarDays :size="13" aria-hidden="true" />
+              <span class="label">7D</span>
+              <span class="mono value accent">{{ quota.weekly?.remaining ?? '—' }}</span>
+              <span class="label">/ {{ quota.weekly?.limit ?? '—' }}</span>
+            </span>
+            <span
+              v-if="p7 !== null"
+              class="reset-bar"
+              role="progressbar"
+              aria-label="每周配额重置倒计时"
+              :aria-valuenow="Math.round(p7 * 100)"
+              aria-valuemin="0"
+              aria-valuemax="100"
+            >
+              <span class="fill" :style="{ width: `${p7 * 100}%` }"></span>
+            </span>
           </span>
         </template>
         <span v-else class="item muted" title="未配置 API 授权或暂无权限">
@@ -201,10 +201,24 @@ const p7 = computed(() => resetProgress(props.quota?.weekly, WINDOWS.weekly))
   opacity: 0.7;
 }
 
+/* 配额项：用量在上，重置倒计时进度条贴底部占满项宽 */
+.quota-item {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+}
+
+.q-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
 /* 重置倒计时进度条：随剩余时间缩短 */
 .reset-bar {
-  width: 56px;
-  height: 4px;
+  width: 100%;
+  height: 3px;
   border-radius: 999px;
   background: var(--border);
   overflow: hidden;
@@ -217,11 +231,6 @@ const p7 = computed(() => resetProgress(props.quota?.weekly, WINDOWS.weekly))
   border-radius: 999px;
   background: linear-gradient(90deg, var(--accent-2), var(--accent));
   transition: width 1s linear;
-}
-
-.countdown {
-  font-size: 11px;
-  opacity: 0.85;
 }
 
 /* 审批方式三选：分段控件 */
@@ -273,11 +282,5 @@ const p7 = computed(() => resetProgress(props.quota?.weekly, WINDOWS.weekly))
 
 .model-select:focus {
   border-color: var(--accent-border);
-}
-
-@media (max-width: 1100px) {
-  .countdown {
-    display: none;
-  }
 }
 </style>
