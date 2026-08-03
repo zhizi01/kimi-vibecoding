@@ -45,5 +45,9 @@ contextBridge.exposeInMainWorld('kimiAPI', {
   sendChat: (payload) => ipcRenderer.invoke('chat:send', payload),
   listChatModels: () => ipcRenderer.invoke('chat:models'),
   getGitStatus: (root) => ipcRenderer.invoke('git:status', root),
+  getGitLog: (root) => ipcRenderer.invoke('git:log', root),
+  gitCommit: (root, message) => ipcRenderer.invoke('git:commit', root, message),
+  gitRevert: (root) => ipcRenderer.invoke('git:revert', root),
+  gitPush: (root) => ipcRenderer.invoke('git:push', root),
   getProjectStats: (projectId) => ipcRenderer.invoke('usage:project-stats', projectId),
 })

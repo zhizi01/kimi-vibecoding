@@ -11,7 +11,7 @@ import {
   deleteSession,
 } from './services/sessions.js'
 import { sendChat, listModels } from './services/chat.js'
-import { getGitStatus } from './services/git.js'
+import { getGitStatus, getGitLog, gitCommit, gitRevert, gitPush } from './services/git.js'
 import { aggregateUsage } from './services/usage.js'
 import {
   getSettings,
@@ -97,6 +97,10 @@ app.whenReady().then(() => {
   ipcMain.handle('chat:send', (_e, payload) => sendChat(payload))
   ipcMain.handle('chat:models', () => listModels())
   ipcMain.handle('git:status', (_e, root) => getGitStatus(root))
+  ipcMain.handle('git:log', (_e, root) => getGitLog(root))
+  ipcMain.handle('git:commit', (_e, root, message) => gitCommit(root, message))
+  ipcMain.handle('git:revert', (_e, root) => gitRevert(root))
+  ipcMain.handle('git:push', (_e, root) => gitPush(root))
   ipcMain.handle('usage:project-stats', (_e, projectId) => {
     const { byProject } = aggregateUsage()
     const agg = byProject.get(projectId)
