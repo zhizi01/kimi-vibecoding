@@ -1,14 +1,18 @@
 <script setup>
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { FolderOpen } from 'lucide-vue-next'
+import { useRoute, useRouter, RouterLink } from 'vue-router'
+import { ArrowLeft, FolderOpen } from 'lucide-vue-next'
+import ProjectsPanel from '../components/workspace/ProjectsPanel.vue'
+import SessionsPanel from '../components/workspace/SessionsPanel.vue'
 import FileTree from '../components/workspace/FileTree.vue'
-import ProjectTree from '../components/workspace/ProjectTree.vue'
+import GitPanel from '../components/workspace/GitPanel.vue'
 import ChatPanel from '../components/workspace/ChatPanel.vue'
 import StatusBar from '../components/workspace/StatusBar.vue'
+import { useSettings } from '../composables/useSettings.js'
 
 const route = useRoute()
 const router = useRouter()
+const { settings, apply } = useSettings()
 
 const projects = ref([])
 const sessionsMap = ref({})
@@ -18,6 +22,12 @@ const sessionProjectId = ref('') // 当前会话所属工程（发送时随会�
 const session = ref(null)
 const sending = ref(false)
 const chatError = ref('')
+
+// 左侧两个分区的切换：上 工程/会话，下 文件/GIT
+const topTab = ref('sessions')
+const bottomTab = ref('files')
+
+const models = ref([settings.model || 'k3-256k'])
 
 const activeProject = computed(
   () => projects.value.find((p) => p.id === activeProjectId.value) ?? null
@@ -44,13 +54,14 @@ async function refreshStats() {
   stats.value = await window.kimiAPI.getProjectStats(activeProjectId.value)
 }
 
-// 点击工程行：切换文件面板与统计到该工程，不改变当前打开的会话
+// 点击工程：设为当前工程并自动切到其会话列表
 async function selectProject(p) {
   activeProjectId.value = p.id
+  topTab.value = 'sessions'
   await refreshStats()
 }
 
-// 点击会话：文件面板跟随到该会话所属工程
+// 点击会话：文件 / GIT 面板跟随到该会话所属工程
 async function selectSession(p, sessionId) {
   activeProjectId.value = p.id
   activeSessionId.value = sessionId
@@ -108,6 +119,9 @@ onMounted(async () => {
   activeProjectId.value = entry.id
   await refreshStats()
   quota.value = await window.kimiAPI.getLaunchData().then((d) => d.quota)
+  // 可选模型：当前模型 + API /models 列表（拉取失败则仅保留当前）
+  const remote = await window.kimiAPI.listChatModels()
+  models.value = [...new Set([settings.model || 'k3-256k', ...remote])]
   // 跟随主进程 5 分钟轮询实时更新
   unsubscribeQuota = window.kimiAPI.onQuotaUpdate((data) => {
     if (data) quota.value = data
@@ -119,92 +133,215 @@ onBeforeUnmount(() => unsubscribeQuota?.())
 
 <template>
   <div v-if="activeProject" class="workspace">
-    <!-- 第一列：工程 + 会话合并树（卡片） -->
-    <aside class="card panel">
-      <ProjectTree
-        :projects="projects"
-        :sessions-map="sessionsMap"
-        :active-project-id="activeProjectId"
-        :active-session-id="activeSessionId"
-        @select-project="selectProject"
-        @select-session="selectSession"
-        @create-session="createSession"
-        @delete-session="deleteSession"
-      />
+    <!-- 左侧合并区：上 工程/会话，下 文件/GIT，各区左侧铁轨切换 -->
+    <aside class="left panel-bg">
+      <div class="left-head">
+        <RouterLink to="/" class="back" aria-label="返回启动页" title="返回启动页">
+          <ArrowLeft :size="15" />
+        </RouterLink>
+        <span class="head-title" :title="activeProject.root">{{ activeProject.name }}</span>
+      </div>
+
+      <section class="half">
+        <nav class="rail" aria-label="工程与会话切换">
+          <button
+            class="rail-btn"
+            :class="{ active: topTab === 'projects' }"
+            @click="topTab = 'projects'"
+          >
+            工程
+          </button>
+          <button
+            class="rail-btn"
+            :class="{ active: topTab === 'sessions' }"
+            @click="topTab = 'sessions'"
+          >
+            会话
+          </button>
+        </nav>
+        <div class="section">
+          <ProjectsPanel
+            v-if="topTab === 'projects'"
+            :projects="projects"
+            :active-id="activeProjectId"
+            @select="selectProject"
+          />
+          <SessionsPanel
+            v-else
+            :project="activeProject"
+            :sessions="sessionsMap[activeProjectId] ?? []"
+            :active-id="activeSessionId"
+            @select="(id) => selectSession(activeProject, id)"
+            @create="createSession(activeProject)"
+            @delete="(id) => deleteSession(activeProject, id)"
+          />
+        </div>
+      </section>
+
+      <section class="half bottom">
+        <nav class="rail" aria-label="文件与 GIT 切换">
+          <button
+            class="rail-btn"
+            :class="{ active: bottomTab === 'files' }"
+            @click="bottomTab = 'files'"
+          >
+            文件
+          </button>
+          <button
+            class="rail-btn"
+            :class="{ active: bottomTab === 'git' }"
+            @click="bottomTab = 'git'"
+          >
+            GIT
+          </button>
+        </nav>
+        <div class="section">
+          <template v-if="!activeProject.missing">
+            <FileTree
+              v-if="bottomTab === 'files'"
+              :key="activeProject.id"
+              :root-path="activeProject.root"
+            />
+            <GitPanel v-else :project="activeProject" />
+          </template>
+          <div v-else class="sec-empty">
+            <FolderOpen :size="22" aria-hidden="true" />
+            <p>项目文件夹已不存在</p>
+          </div>
+        </div>
+      </section>
     </aside>
 
-    <!-- 第二列：文件（卡片），跟随所选会话的工程；工程丢失则不显示内容 -->
-    <aside class="card panel">
-      <div class="panel-head">
-        <span class="col-title">文件</span>
-        <span class="proj-tag" :title="activeProject.root">{{ activeProject.name }}</span>
-      </div>
-      <FileTree
-        v-if="!activeProject.missing"
-        :key="activeProject.id"
-        :root-path="activeProject.root"
-      />
-      <div v-else class="files-empty">
-        <FolderOpen :size="22" aria-hidden="true" />
-        <p>项目文件夹已不存在</p>
-      </div>
-    </aside>
-
-    <!-- 主区域：对话视为背景，发送区与状态栏为卡片 -->
+    <!-- 主区域：对话视为背景，发送区与状态栏齐平铺底 -->
     <main class="main">
-      <ChatPanel :session="session" :sending="sending" :error="chatError" @send="send" />
+      <ChatPanel
+        :session="session"
+        :sending="sending"
+        :error="chatError"
+        :approval="settings.approvalMode"
+        :model="settings.model"
+        :models="models"
+        @send="send"
+        @update:approval="apply({ approvalMode: $event })"
+        @update:model="apply({ model: $event })"
+      />
       <StatusBar :stats="stats" :quota="quota" />
     </main>
   </div>
 </template>
 
 <style scoped>
-/* 卡片化工作台：列与主区域皆为浮在背景层上的卡片，背景图 / 模糊透过来 */
+/* 齐平工作台：无页面留白与卡片间隙，面板共享卡片质感（panel-bg），背景图透过来 */
 .workspace {
   display: grid;
-  grid-template-columns: 280px 300px 1fr;
-  gap: 12px;
+  grid-template-columns: 340px 1fr;
   height: 100vh;
-  padding: 12px;
   background: transparent;
 }
 
-.panel {
+.left {
   min-height: 0;
-  overflow: hidden;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  border-right: 1px solid var(--border);
 }
 
-.panel-head {
+.left-head {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 12px;
+  padding: 8px 10px;
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
 }
 
-.col-title {
-  font-size: 11px;
-  font-weight: 600;
+.back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
   color: var(--text-muted);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  flex-shrink: 0;
+  transition:
+    color 200ms ease,
+    border-color 200ms ease;
 }
 
-.proj-tag {
-  flex: 1;
+.back:hover {
+  color: var(--accent);
+  border-color: var(--accent-border);
+}
+
+.head-title {
   min-width: 0;
-  font-size: 11px;
-  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  text-align: right;
 }
 
-.files-empty {
+.half {
+  flex: 1 1 50%;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+
+.half.bottom {
+  border-top: 1px solid var(--border);
+}
+
+/* 铁轨：竖排文字切换，类似 VSCode Activity Bar */
+.rail {
+  width: 38px;
+  flex-shrink: 0;
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 4px;
+}
+
+.rail-btn {
+  writing-mode: vertical-rl;
+  letter-spacing: 0.15em;
+  font-family: var(--sans);
+  font-size: 11.5px;
+  padding: 10px 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.rail-btn:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.rail-btn.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.section {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sec-empty {
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -220,7 +357,6 @@ onBeforeUnmount(() => unsubscribeQuota?.())
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
   overflow: hidden;
   background: transparent;
 }
@@ -232,7 +368,7 @@ onBeforeUnmount(() => unsubscribeQuota?.())
 
 @media (max-width: 1100px) {
   .workspace {
-    grid-template-columns: 230px 250px 1fr;
+    grid-template-columns: 300px 1fr;
   }
 }
 </style>

@@ -13,6 +13,8 @@ const settings = reactive({
   cardOpacity: 0.8,
   apiBaseUrl: 'https://api.kimi.com/coding/v1',
   apiKey: '',
+  model: 'k3-256k',
+  approvalMode: 'smart',
 })
 
 const bgPreview = ref('')

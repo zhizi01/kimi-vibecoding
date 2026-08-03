@@ -10,7 +10,7 @@ defineProps({
 </script>
 
 <template>
-  <div class="status-bar card">
+  <div class="status-bar panel-bg">
     <div class="group">
       <span class="item" title="本项目累计 Tokens">
         <Coins :size="13" aria-hidden="true" />
@@ -50,13 +50,14 @@ defineProps({
 </template>
 
 <style scoped>
-/* 状态栏为卡片：背景 / 边框 / 圆角 / 阴影由 .card 提供 */
+/* 状态栏：齐平铺底，背景 / 模糊由 .panel-bg 提供 */
 .status-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 18px;
-  height: 44px;
+  height: 40px;
+  border-top: 1px solid var(--border);
   flex-shrink: 0;
 }
 

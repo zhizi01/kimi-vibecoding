@@ -232,6 +232,23 @@ p {
   -webkit-backdrop-filter: blur(var(--card-blur-px, 10px));
 }
 
+/*
+ * 平面面板：与卡片相同的半透明 / 模糊处理，但无圆角与阴影，
+ * 用于工作台分区（侧栏、发送区、状态栏），保持版面齐平不割裂
+ */
+.panel-bg {
+  background: var(--surface);
+}
+
+:root[data-bg='true'] .panel-bg {
+  background: rgb(var(--surface-rgb) / var(--card-opacity, 0.8));
+}
+
+:root[data-bg='true'][data-card-blur='true'] .panel-bg {
+  backdrop-filter: blur(var(--card-blur-px, 10px));
+  -webkit-backdrop-filter: blur(var(--card-blur-px, 10px));
+}
+
 /* 可点击元素的通用交互反馈 */
 .clickable {
   cursor: pointer;

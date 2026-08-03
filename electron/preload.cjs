@@ -43,5 +43,7 @@ contextBridge.exposeInMainWorld('kimiAPI', {
   deleteSession: (projectId, sessionId) =>
     ipcRenderer.invoke('sessions:delete', projectId, sessionId),
   sendChat: (payload) => ipcRenderer.invoke('chat:send', payload),
+  listChatModels: () => ipcRenderer.invoke('chat:models'),
+  getGitStatus: (root) => ipcRenderer.invoke('git:status', root),
   getProjectStats: (projectId) => ipcRenderer.invoke('usage:project-stats', projectId),
 })

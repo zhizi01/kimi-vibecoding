@@ -17,6 +17,8 @@ const DEFAULTS = {
   // API 授权：本工具独立持有，与 Kimi CLI 无关
   apiBaseUrl: 'https://api.kimi.com/coding/v1',
   apiKey: '',
+  model: 'k3-256k', // 对话模型
+  approvalMode: 'smart', // 审批方式：'manual' 手动 | 'smart' 智能 | 'none' 无需
 }
 
 function configFile() {
