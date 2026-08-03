@@ -1,9 +1,10 @@
 <script setup>
 import { nextTick, ref, watch } from 'vue'
 import { Send, LoaderCircle, Bot, User, MessageSquare } from 'lucide-vue-next'
+import { formatTime, formatTokens } from '../../utils/format.js'
 
 const props = defineProps({
-  session: { type: Object, default: null }, // { id, title, messages }
+  session: { type: Object, default: null }, // { id, title, messages: [{ role, content, reasoning?, time, tokens? }] }
   sending: { type: Boolean, default: false },
   error: { type: String, default: '' },
 })
@@ -19,13 +20,43 @@ function submit() {
   draft.value = ''
 }
 
+// 拆分思考过程与正文：优先独立的 reasoning 字段，否则解析 <think> 标签
+function splitThink(m) {
+  if (m.reasoning) return { think: m.reasoning, rest: m.content ?? '' }
+  const c = m.content ?? ''
+  const open = c.indexOf('<think>')
+  if (open === -1) return { think: '', rest: c }
+  const close = c.indexOf('</think>', open)
+  if (close === -1) return { think: c.slice(open + 7).trim(), rest: c.slice(0, open) }
+  return {
+    think: c.slice(open + 7, close).trim(),
+    rest: (c.slice(0, open) + c.slice(close + 8)).trim(),
+  }
+}
+
+// 流式占位消息（time 为 0）：无内容时显示“思考中…”，有内容时显示光标
+function isLive(m, i) {
+  const msgs = props.session?.messages ?? []
+  return props.sending && i === msgs.length - 1 && m.role === 'assistant' && !m.time
+}
+
+function tokensLabel(m) {
+  if (!m.tokens) return ''
+  // 用户消息为本地估算，AI 消息为 API 返回的 completion tokens
+  return m.role === 'user' ? `≈ ${formatTokens(m.tokens)} tokens` : `${formatTokens(m.tokens)} tokens`
+}
+
 async function scrollToBottom() {
   await nextTick()
   if (listEl.value) listEl.value.scrollTop = listEl.value.scrollHeight
 }
 
 watch(
-  () => [props.session?.id, props.session?.messages?.length],
+  () => {
+    const msgs = props.session?.messages
+    const last = msgs?.[msgs.length - 1]
+    return [props.session?.id, msgs?.length, last?.content?.length, last?.reasoning?.length]
+  },
   () => scrollToBottom()
 )
 </script>
@@ -58,16 +89,32 @@ watch(
           <User v-if="m.role === 'user'" :size="14" />
           <Bot v-else :size="14" />
         </span>
-        <div class="bubble">
-          <p class="content">{{ m.content }}</p>
-        </div>
-      </div>
-
-      <div v-if="sending" class="msg assistant">
-        <span class="avatar" aria-hidden="true"><Bot :size="14" /></span>
-        <div class="bubble thinking">
-          <LoaderCircle :size="14" class="spin" aria-hidden="true" />
-          <span>思考中…</span>
+        <div class="body">
+          <div class="bubble">
+            <!-- 思考过程：默认折叠，流式期间也实时更新 -->
+            <details v-if="splitThink(m).think" class="reasoning">
+              <summary>思考过程</summary>
+              <p class="reasoning-text">{{ splitThink(m).think }}</p>
+            </details>
+            <p v-if="splitThink(m).rest" class="content">
+              {{ splitThink(m).rest
+              }}<span v-if="isLive(m, i)" class="caret" aria-hidden="true"></span>
+            </p>
+            <div v-if="isLive(m, i) && !splitThink(m).rest" class="thinking">
+              <LoaderCircle :size="14" class="spin" aria-hidden="true" />
+              <span>思考中…</span>
+            </div>
+          </div>
+          <!-- 消息元信息：发送时间 + 消耗 tokens -->
+          <div class="meta">
+            <span v-if="m.time">{{ formatTime(m.time) }}</span>
+            <span v-else-if="isLive(m, i)">生成中…</span>
+            <span
+              v-if="tokensLabel(m)"
+              :title="m.role === 'user' ? '按字符数本地估算' : 'API 返回的 completion tokens'"
+              >{{ tokensLabel(m) }}</span
+            >
+          </div>
         </div>
       </div>
     </div>
@@ -165,8 +212,20 @@ watch(
   color: var(--accent);
 }
 
-.bubble {
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   max-width: 78%;
+  min-width: 0;
+}
+
+.msg.user .body {
+  align-items: flex-end;
+}
+
+.bubble {
+  max-width: 100%;
   padding: 10px 13px;
   border-radius: 12px;
   background: var(--surface-hover);
@@ -185,7 +244,60 @@ watch(
   word-break: break-word;
 }
 
-.bubble.thinking {
+/* 思考过程折叠块：默认收起 */
+.reasoning {
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.reasoning summary {
+  cursor: pointer;
+  user-select: none;
+  font-size: 11.5px;
+  opacity: 0.85;
+}
+
+.reasoning summary:hover {
+  color: var(--accent);
+}
+
+.reasoning-text {
+  margin-top: 6px;
+  padding-left: 8px;
+  border-left: 2px solid var(--border);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* 消息元信息：时间 + tokens */
+.meta {
+  display: flex;
+  gap: 8px;
+  padding: 0 2px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* 流式输出光标 */
+.caret {
+  display: inline-block;
+  width: 7px;
+  height: 14px;
+  margin-left: 2px;
+  vertical-align: -2px;
+  background: var(--accent);
+  animation: blink 1s steps(2) infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.thinking {
   display: flex;
   align-items: center;
   gap: 8px;

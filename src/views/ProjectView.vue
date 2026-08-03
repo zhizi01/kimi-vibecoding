@@ -9,6 +9,7 @@ import GitPanel from '../components/workspace/GitPanel.vue'
 import ChatPanel from '../components/workspace/ChatPanel.vue'
 import StatusBar from '../components/workspace/StatusBar.vue'
 import { useSettings } from '../composables/useSettings.js'
+import { estimateTokens } from '../utils/format.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -36,6 +37,9 @@ const activeProject = computed(
 const stats = ref({ totalTokens: 0, totalLines: 0 })
 const quota = ref(null)
 let unsubscribeQuota = null
+let unsubscribeChat = null
+// 流式回答中的占位消息：已推入 session.messages，直接改字段即响应式更新
+let streamMsg = null
 
 async function loadAll() {
   const [ps, map] = await Promise.all([
@@ -86,24 +90,50 @@ async function deleteSession(p, sessionId) {
   await loadAll()
 }
 
+// 主进程流式事件：正文/思考增量、完成、流中断
+function onChatEvent(evt) {
+  if (!evt || evt.sessionId !== activeSessionId.value) return
+  if (evt.type === 'delta' && streamMsg) {
+    streamMsg.content += evt.delta
+    streamMsg.tokens = estimateTokens(streamMsg.content)
+  } else if (evt.type === 'reasoning' && streamMsg) {
+    streamMsg.reasoning += evt.delta
+  } else if (evt.type === 'done' || evt.type === 'error') {
+    if (evt.type === 'error') chatError.value = evt.error ?? '回答中断'
+    // 以落盘会话为准替换（含真实 tokens / 时间），流式占位消息随之消失
+    if (evt.session) session.value = evt.session
+    streamMsg = null
+  }
+}
+
 async function send(text) {
   if (!session.value) return
   sending.value = true
   chatError.value = ''
-  // 乐观插入用户消息
-  session.value.messages.push({ role: 'user', content: text, time: Date.now() })
+  // 乐观插入用户消息（时间 + 本地估算 tokens，与主进程口径一致）
+  session.value.messages.push({
+    role: 'user',
+    content: text,
+    time: Date.now(),
+    tokens: estimateTokens(text),
+  })
+  // 流式占位消息：增量事件直接追加到它的 content / reasoning
+  streamMsg = { role: 'assistant', content: '', reasoning: '', time: 0, tokens: 0 }
+  session.value.messages.push(streamMsg)
   try {
-    const res = await window.kimiAPI.sendChat({
+    const res = await window.kimiAPI.sendChatStream({
       projectId: sessionProjectId.value,
       sessionId: session.value.id,
       content: text,
     })
-    if (res.session) session.value = res.session
+    // done/error 事件通常已先到达并处理；这里兜底无事件推送的失败（如未配置 Key）
+    if (res.session && res.session.id === activeSessionId.value) session.value = res.session
     if (!res.ok) chatError.value = res.error ?? '发送失败'
     await Promise.all([loadAll(), refreshStats()])
   } catch (err) {
     chatError.value = `发送失败：${err?.message ?? err}`
   } finally {
+    streamMsg = null
     sending.value = false
   }
 }
@@ -126,9 +156,14 @@ onMounted(async () => {
   unsubscribeQuota = window.kimiAPI.onQuotaUpdate((data) => {
     if (data) quota.value = data
   })
+  // 流式回答的块事件推送
+  unsubscribeChat = window.kimiAPI.onChatEvent(onChatEvent)
 })
 
-onBeforeUnmount(() => unsubscribeQuota?.())
+onBeforeUnmount(() => {
+  unsubscribeQuota?.()
+  unsubscribeChat?.()
+})
 </script>
 
 <template>

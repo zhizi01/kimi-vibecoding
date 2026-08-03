@@ -23,6 +23,22 @@ export function formatRelative(ms) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
+// 消息发送时间：当天显示 HH:MM，跨天显示 MM-DD HH:MM
+export function formatTime(ms) {
+  if (!ms) return ''
+  const d = new Date(ms)
+  const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+  if (d.toDateString() === new Date().toDateString()) return hm
+  return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${hm}`
+}
+
+// 粗略估算 token：CJK 约 1 字 1 token，其余约 4 字符 1 token（仅用于界面展示）
+export function estimateTokens(text) {
+  if (!text) return 0
+  const cjk = (text.match(/[一-鿿＀-￿　-〿]/g) ?? []).length
+  return Math.max(1, Math.round(cjk + (text.length - cjk) / 4))
+}
+
 // 配额重置倒计时
 export function formatResetIn(iso) {
   if (!iso) return '—'
