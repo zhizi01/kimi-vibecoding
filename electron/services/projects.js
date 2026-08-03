@@ -28,7 +28,10 @@ function save(projects) {
 }
 
 export function listProjects() {
-  return load().sort((a, b) => (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0))
+  return load()
+    .sort((a, b) => (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0))
+    // 标记硬盘上已不存在的工程，界面置灰展示
+    .map((p) => ({ ...p, missing: !fs.existsSync(p.root) }))
 }
 
 export function addProject(root) {

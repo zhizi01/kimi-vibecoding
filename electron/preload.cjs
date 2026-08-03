@@ -37,6 +37,7 @@ contextBridge.exposeInMainWorld('kimiAPI', {
   listProjects: () => ipcRenderer.invoke('projects:list'),
   listFiles: (dirPath, rootPath) => ipcRenderer.invoke('files:list', dirPath, rootPath),
   listSessions: (projectId) => ipcRenderer.invoke('sessions:list', projectId),
+  listAllSessions: () => ipcRenderer.invoke('sessions:list-all'),
   getSession: (projectId, sessionId) => ipcRenderer.invoke('sessions:get', projectId, sessionId),
   createSession: (projectId) => ipcRenderer.invoke('sessions:create', projectId),
   deleteSession: (projectId, sessionId) =>

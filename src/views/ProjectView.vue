@@ -1,9 +1,9 @@
 <script setup>
-import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
-import { useRoute, useRouter, RouterLink } from 'vue-router'
-import { ArrowLeft, FolderGit2 } from 'lucide-vue-next'
+import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { FolderOpen } from 'lucide-vue-next'
 import FileTree from '../components/workspace/FileTree.vue'
-import SessionList from '../components/workspace/SessionList.vue'
+import ProjectTree from '../components/workspace/ProjectTree.vue'
 import ChatPanel from '../components/workspace/ChatPanel.vue'
 import StatusBar from '../components/workspace/StatusBar.vue'
 
@@ -11,44 +11,68 @@ const route = useRoute()
 const router = useRouter()
 
 const projects = ref([])
-const project = computed(() => projects.value.find((p) => p.id === route.params.id) ?? null)
-
-const sessions = ref([])
+const sessionsMap = ref({})
+const activeProjectId = ref('')
 const activeSessionId = ref('')
+const sessionProjectId = ref('') // 当前会话所属工程（发送时随会话而非文件面板）
 const session = ref(null)
 const sending = ref(false)
 const chatError = ref('')
+
+const activeProject = computed(
+  () => projects.value.find((p) => p.id === activeProjectId.value) ?? null
+)
 
 const stats = ref({ totalTokens: 0, totalLines: 0 })
 const quota = ref(null)
 let unsubscribeQuota = null
 
-async function loadSessions() {
-  sessions.value = await window.kimiAPI.listSessions(project.value.id)
-}
-
-async function selectSession(id) {
-  activeSessionId.value = id
-  session.value = await window.kimiAPI.getSession(project.value.id, id)
-}
-
-async function createSession() {
-  const s = await window.kimiAPI.createSession(project.value.id)
-  await loadSessions()
-  await selectSession(s.id)
-}
-
-async function deleteSession(id) {
-  await window.kimiAPI.deleteSession(project.value.id, id)
-  if (id === activeSessionId.value) {
-    activeSessionId.value = ''
-    session.value = null
-  }
-  await loadSessions()
+async function loadAll() {
+  const [ps, map] = await Promise.all([
+    window.kimiAPI.listProjects(),
+    window.kimiAPI.listAllSessions(),
+  ])
+  projects.value = ps
+  sessionsMap.value = map
 }
 
 async function refreshStats() {
-  stats.value = await window.kimiAPI.getProjectStats(project.value.id)
+  if (!activeProjectId.value) {
+    stats.value = { totalTokens: 0, totalLines: 0 }
+    return
+  }
+  stats.value = await window.kimiAPI.getProjectStats(activeProjectId.value)
+}
+
+// 点击工程行：切换文件面板与统计到该工程，不改变当前打开的会话
+async function selectProject(p) {
+  activeProjectId.value = p.id
+  await refreshStats()
+}
+
+// 点击会话：文件面板跟随到该会话所属工程
+async function selectSession(p, sessionId) {
+  activeProjectId.value = p.id
+  activeSessionId.value = sessionId
+  sessionProjectId.value = p.id
+  chatError.value = ''
+  session.value = await window.kimiAPI.getSession(p.id, sessionId)
+  await refreshStats()
+}
+
+async function createSession(p) {
+  const s = await window.kimiAPI.createSession(p.id)
+  await loadAll()
+  await selectSession(p, s.id)
+}
+
+async function deleteSession(p, sessionId) {
+  await window.kimiAPI.deleteSession(p.id, sessionId)
+  if (sessionId === activeSessionId.value) {
+    activeSessionId.value = ''
+    session.value = null
+  }
+  await loadAll()
 }
 
 async function send(text) {
@@ -59,13 +83,13 @@ async function send(text) {
   session.value.messages.push({ role: 'user', content: text, time: Date.now() })
   try {
     const res = await window.kimiAPI.sendChat({
-      projectId: project.value.id,
+      projectId: sessionProjectId.value,
       sessionId: session.value.id,
       content: text,
     })
     if (res.session) session.value = res.session
     if (!res.ok) chatError.value = res.error ?? '发送失败'
-    await Promise.all([loadSessions(), refreshStats()])
+    await Promise.all([loadAll(), refreshStats()])
   } catch (err) {
     chatError.value = `发送失败：${err?.message ?? err}`
   } finally {
@@ -73,29 +97,16 @@ async function send(text) {
   }
 }
 
-function switchProject(id) {
-  if (id !== route.params.id) router.push(`/project/${id}`)
-}
-
-// 切换项目时重置并重新加载
-watch(
-  () => route.params.id,
-  async () => {
-    if (!project.value) return
-    activeSessionId.value = ''
-    session.value = null
-    chatError.value = ''
-    await Promise.all([loadSessions(), refreshStats()])
-  }
-)
-
 onMounted(async () => {
-  projects.value = await window.kimiAPI.listProjects()
-  if (!project.value) {
+  await loadAll()
+  // 从启动页进入的工程作为初始聚焦；不存在则回启动页
+  const entry = projects.value.find((p) => p.id === route.params.id)
+  if (!entry) {
     router.replace('/')
     return
   }
-  await Promise.all([loadSessions(), refreshStats()])
+  activeProjectId.value = entry.id
+  await refreshStats()
   quota.value = await window.kimiAPI.getLaunchData().then((d) => d.quota)
   // 跟随主进程 5 分钟轮询实时更新
   unsubscribeQuota = window.kimiAPI.onQuotaUpdate((data) => {
@@ -107,50 +118,39 @@ onBeforeUnmount(() => unsubscribeQuota?.())
 </script>
 
 <template>
-  <div v-if="project" class="workspace">
-    <!-- 第一列：工程列表 -->
-    <aside class="col projects">
-      <div class="col-head">
-        <RouterLink to="/" class="back" aria-label="返回启动页" title="返回启动页">
-          <ArrowLeft :size="15" />
-        </RouterLink>
-        <span class="col-title">工程</span>
+  <div v-if="activeProject" class="workspace">
+    <!-- 第一列：工程 + 会话合并树（卡片） -->
+    <aside class="card panel">
+      <ProjectTree
+        :projects="projects"
+        :sessions-map="sessionsMap"
+        :active-project-id="activeProjectId"
+        :active-session-id="activeSessionId"
+        @select-project="selectProject"
+        @select-session="selectSession"
+        @create-session="createSession"
+        @delete-session="deleteSession"
+      />
+    </aside>
+
+    <!-- 第二列：文件（卡片），跟随所选会话的工程；工程丢失则不显示内容 -->
+    <aside class="card panel">
+      <div class="panel-head">
+        <span class="col-title">文件</span>
+        <span class="proj-tag" :title="activeProject.root">{{ activeProject.name }}</span>
       </div>
-      <div class="project-list">
-        <button
-          v-for="p in projects"
-          :key="p.id"
-          class="project-item"
-          :class="{ active: p.id === project.id }"
-          :title="p.root"
-          @click="switchProject(p.id)"
-        >
-          <FolderGit2 :size="14" aria-hidden="true" />
-          <span class="pname">{{ p.name }}</span>
-        </button>
+      <FileTree
+        v-if="!activeProject.missing"
+        :key="activeProject.id"
+        :root-path="activeProject.root"
+      />
+      <div v-else class="files-empty">
+        <FolderOpen :size="22" aria-hidden="true" />
+        <p>项目文件夹已不存在</p>
       </div>
     </aside>
 
-    <!-- 第二列：上 会话 / 下 文件，各占 50% -->
-    <aside class="col side">
-      <div class="half">
-        <SessionList
-          :sessions="sessions"
-          :active-id="activeSessionId"
-          @select="selectSession"
-          @create="createSession"
-          @delete="deleteSession"
-        />
-      </div>
-      <div class="half files">
-        <div class="col-head">
-          <span class="col-title">文件</span>
-        </div>
-        <FileTree :key="project.id" :root-path="project.root" />
-      </div>
-    </aside>
-
-    <!-- 主区域 -->
+    <!-- 主区域：对话视为背景，发送区与状态栏为卡片 -->
     <main class="main">
       <ChatPanel :session="session" :sending="sending" :error="chatError" @send="send" />
       <StatusBar :stats="stats" :quota="quota" />
@@ -159,24 +159,24 @@ onBeforeUnmount(() => unsubscribeQuota?.())
 </template>
 
 <style scoped>
-/* VSCode 风格：平面面板 + 分隔线，无卡片 */
+/* 卡片化工作台：列与主区域皆为浮在背景层上的卡片，背景图 / 模糊透过来 */
 .workspace {
   display: grid;
-  grid-template-columns: 200px 300px 1fr;
+  grid-template-columns: 280px 300px 1fr;
+  gap: 12px;
   height: 100vh;
-  background: var(--bg);
+  padding: 12px;
+  background: transparent;
 }
 
-.col {
+.panel {
   min-height: 0;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  background: var(--surface);
-  border-right: 1px solid var(--border);
 }
 
-.col-head {
+.panel-head {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -193,91 +193,26 @@ onBeforeUnmount(() => unsubscribeQuota?.())
   text-transform: uppercase;
 }
 
-.back {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 7px;
-  border: 1px solid var(--border);
-  color: var(--text-muted);
-  transition:
-    color 200ms ease,
-    border-color 200ms ease;
-}
-
-.back:hover {
-  color: var(--accent);
-  border-color: var(--accent-border);
-}
-
-.project-list {
+.proj-tag {
   flex: 1;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  padding: 6px;
-}
-
-.project-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 32px;
-  padding: 0 10px;
-  border: none;
-  border-left: 2px solid transparent;
-  border-radius: 0 6px 6px 0;
-  background: transparent;
-  color: var(--text);
-  font-family: var(--sans);
-  font-size: 12.5px;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color 150ms ease;
-}
-
-.project-item:hover {
-  background: var(--surface-hover);
-}
-
-.project-item.active {
-  background: var(--accent-soft);
-  border-left-color: var(--accent);
-}
-
-.project-item svg {
+  min-width: 0;
+  font-size: 11px;
   color: var(--text-muted);
-  flex-shrink: 0;
-}
-
-.project-item.active svg {
-  color: var(--accent);
-}
-
-.pname {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  text-align: right;
 }
 
-/* 第二列上下 50% 分区 */
-.side {
-  padding: 0;
-}
-
-.half {
-  flex: 1 1 50%;
-  min-height: 0;
+.files-empty {
+  flex: 1;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
-}
-
-.half.files {
-  border-top: 1px solid var(--border);
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 12.5px;
 }
 
 .main {
@@ -285,8 +220,9 @@ onBeforeUnmount(() => unsubscribeQuota?.())
   min-height: 0;
   display: flex;
   flex-direction: column;
+  gap: 12px;
   overflow: hidden;
-  background: var(--bg);
+  background: transparent;
 }
 
 .main > :first-child {
@@ -296,7 +232,7 @@ onBeforeUnmount(() => unsubscribeQuota?.())
 
 @media (max-width: 1100px) {
   .workspace {
-    grid-template-columns: 160px 250px 1fr;
+    grid-template-columns: 230px 250px 1fr;
   }
 }
 </style>

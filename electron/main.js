@@ -22,7 +22,7 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 // 开发模式下由 vite dev server 提供页面，打包后加载构建产物
-const DEV_SERVER_URL = 'http://localhost:5173'
+const DEV_SERVER_URL = 'http://localhost:5174'
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -82,6 +82,12 @@ app.whenReady().then(() => {
   ipcMain.handle('projects:list', () => listProjects())
   ipcMain.handle('files:list', (_e, dirPath, rootPath) => listDir(dirPath, rootPath))
   ipcMain.handle('sessions:list', (_e, projectId) => listSessions(projectId))
+  // 一次性返回所有工程的会话元数据：{ [projectId]: [meta...] }
+  ipcMain.handle('sessions:list-all', () => {
+    const map = {}
+    for (const p of listProjects()) map[p.id] = listSessions(p.id)
+    return map
+  })
   ipcMain.handle('sessions:get', (_e, projectId, sessionId) => getSession(projectId, sessionId))
   ipcMain.handle('sessions:create', (_e, projectId) => createSession(projectId))
   ipcMain.handle('sessions:delete', (_e, projectId, sessionId) =>

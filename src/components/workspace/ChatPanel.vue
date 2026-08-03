@@ -74,8 +74,8 @@ watch(
 
     <p v-if="error" class="error" role="alert">{{ error }}</p>
 
-    <!-- 底部：任务发送区 -->
-    <div class="composer">
+    <!-- 底部：任务发送区（卡片） -->
+    <div class="composer card">
       <textarea
         v-model="draft"
         class="input"
@@ -105,9 +105,9 @@ watch(
   min-height: 0;
 }
 
+/* 会话头部与消息区视为背景：平面、无卡片边框，背景图透过来 */
 .chat-head {
-  padding: 14px 18px;
-  border-bottom: 1px solid var(--border);
+  padding: 6px 8px 12px;
 }
 
 .session-title {
@@ -212,12 +212,12 @@ watch(
   font-size: 12.5px;
 }
 
+/* 发送区为卡片：背景 / 边框 / 圆角 / 阴影由 .card 提供 */
 .composer {
   display: flex;
   align-items: flex-end;
   gap: 10px;
-  padding: 12px 18px 14px;
-  border-top: 1px solid var(--border);
+  padding: 12px 14px;
 }
 
 .input {
