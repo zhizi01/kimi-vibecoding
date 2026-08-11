@@ -86,8 +86,13 @@ export function toApiMessages(items) {
       }
 
       case 'assistant': {
+        // 既没说话也没调工具的 assistant 消息是非法的，多数端点会 400。
+        // 这种条目本身没有信息量，直接跳过而不是发出去。
+        const hasToolCalls = Boolean(item.toolCalls?.length)
+        if (!item.content && !hasToolCalls) break
+
         const msg = { role: 'assistant', content: item.content || null }
-        if (item.toolCalls?.length) {
+        if (hasToolCalls) {
           msg.tool_calls = item.toolCalls.map((tc) => ({
             id: tc.id,
             type: 'function',

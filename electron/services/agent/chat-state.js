@@ -84,7 +84,16 @@ export class ChatState {
       } else if (m.role === 'assistant') {
         // 历史里的工具调用不回放：对应的 tool_result 不一定还在，回放会造成
         // "有 tool_call 没有结果"的非法请求。文字内容足以承载上下文。
-        const item = Item.assistant(m.content ?? '', [])
+        //
+        // 因此只调工具、没说话的那些回合会剩下一个空壳，必须整条丢掉 ——
+        // 留着就会发出既无 content 又无 tool_calls 的 assistant 消息，
+        // 接口直接 400（"message at position N with role 'assistant'
+        // must not be empty"）。丢掉不影响连贯性：模型需要那些文件内容时
+        // 会自己重新读。
+        const content = m.content ?? ''
+        if (!content.trim()) continue
+
+        const item = Item.assistant(content, [])
         item.time = m.time
         if (m.reasoning) item.reasoning = m.reasoning
         this.#items.push(item)

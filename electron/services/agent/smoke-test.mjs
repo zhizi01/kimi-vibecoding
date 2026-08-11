@@ -362,6 +362,56 @@ await test('toApiMessages 序列化工具调用与结果', () => {
   assert.equal(msgs[3].tool_call_id, 'c1')
 })
 
+// 真实回归：只调工具不说话的回合会落盘成空 assistant 消息，恢复历史时
+// 若原样送回，接口会报 "message at position N with role 'assistant'
+// must not be empty"。
+await test('空 assistant 条目不会被发给 API', () => {
+  const msgs = toApiMessages([
+    Item.system('sys'),
+    Item.user('hi'),
+    Item.assistant('', []),
+    Item.assistant('有内容', []),
+  ])
+  assert.equal(msgs.length, 3, '空 assistant 条目应被跳过')
+  assert.ok(msgs.every((m) => m.role !== 'assistant' || m.content))
+})
+
+await test('只有工具调用、没有正文的 assistant 仍然发出', () => {
+  const msgs = toApiMessages([
+    Item.assistant('', [{ id: 'c1', name: 'read_file', arguments: '{}' }]),
+  ])
+  assert.equal(msgs.length, 1)
+  assert.equal(msgs[0].tool_calls[0].function.name, 'read_file')
+})
+
+await test('restore 丢弃空 assistant，保留有正文的', () => {
+  const cs = new ChatState({ systemPrompt: 'sys', contextWindow: 100000 })
+  cs.restore([
+    { role: 'user', content: '写个贪吃蛇', time: 1 },
+    { role: 'assistant', content: '我来写', time: 2 },
+    // 只调了 run_terminal_cmd、没说话的那一轮
+    { role: 'assistant', content: '', time: 3, toolCalls: [{ id: 'x', name: 'run_terminal_cmd' }] },
+    { role: 'assistant', content: '写完了', time: 4 },
+  ])
+  const assistants = cs.items.filter((i) => i.type === 'assistant')
+  assert.equal(assistants.length, 2)
+  assert.deepEqual(assistants.map((a) => a.content), ['我来写', '写完了'])
+})
+
+await test('恢复后组装的请求里没有空 assistant', () => {
+  const cs = new ChatState({ systemPrompt: 'sys', contextWindow: 100000 })
+  cs.restore([
+    { role: 'user', content: 'a', time: 1 },
+    { role: 'assistant', content: '', time: 2, toolCalls: [{ id: 'x', name: 'write_file' }] },
+    { role: 'assistant', content: 'b', time: 3 },
+  ])
+  const { messages } = cs.buildRequest({ tools: [] })
+  for (const [i, m] of messages.entries()) {
+    if (m.role !== 'assistant') continue
+    assert.ok(m.content || m.tool_calls?.length, `position ${i} 的 assistant 消息为空`)
+  }
+})
+
 await test('合成消息不进聊天记录', () => {
   const items = [Item.user('real'), Item.systemReminder('automated')]
   const display = toDisplayMessages(items)

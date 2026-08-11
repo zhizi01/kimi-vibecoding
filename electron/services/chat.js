@@ -72,10 +72,13 @@ export async function sendAgentTurn({ projectId, sessionId, content }, onEvent =
     onEvent
   )
 
-  // 无论成败都把已产生的消息落盘：中断的回合里往往已经改过文件了，
-  // 记录不能丢，否则用户看不到 agent 做了什么
+  // 中断的回合里往往已经改过文件了，那些记录不能丢，否则用户看不到 agent 做了
+  // 什么。但如果模型一句话都没产出（例如刚发请求就 400），这一轮等于没发生：
+  // 只落一条孤零零的用户消息，重试时又会再落一条，历史里就堆出重复提问。
+  const producedOutput = result.messages?.some((m) => m.role === 'assistant')
+
   let updated = session
-  if (result.messages?.length) {
+  if (result.messages?.length && (result.ok || producedOutput)) {
     updated = appendMessages(projectId, sessionId, result.messages) ?? session
   }
 
