@@ -22,7 +22,7 @@ export class Sampler {
 
   /**
    * @param {{ apiBaseUrl:string, apiKey:string, model:string, temperature?:number,
-   *           maxRetries?:number, requestTimeoutMs?:number }} config
+   *           maxRetries?:number }} config
    */
   constructor(config) {
     this.#config = config
