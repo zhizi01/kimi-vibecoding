@@ -33,7 +33,7 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 // 开发模式下由 vite dev server 提供页面，打包后加载构建产物
-const DEV_SERVER_URL = 'http://localhost:5174'
+const DEV_SERVER_URL = 'http://localhost:5173'
 
 function createWindow() {
   const win = new BrowserWindow({
