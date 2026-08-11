@@ -30,3 +30,9 @@ dist-ssr
 .kimi-ai
 
 # Building
+
+# 参考用的 grok-build 源码，仅本地留存，不随本仓库分发
+grok-build-main
+
+# 对 grok-build 的逆向研究笔记，含大量源码逐字摘录，同样只留本地
+docs/grok-research
