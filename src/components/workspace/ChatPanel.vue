@@ -21,6 +21,7 @@ import {
   Plug,
   Sparkles,
 } from 'lucide-vue-next'
+import MarkdownView from './MarkdownView.vue'
 import { formatTime, formatTokens } from '../../utils/format.js'
 
 const props = defineProps({
@@ -213,10 +214,13 @@ watch(
               <summary>思考过程</summary>
               <p class="reasoning-text">{{ splitThink(m).think }}</p>
             </details>
-            <p v-if="splitThink(m).rest" class="content">
-              {{ splitThink(m).rest
-              }}<span v-if="isLive(m, i)" class="caret" aria-hidden="true"></span>
-            </p>
+            <!-- 用户输入按原样显示；模型输出渲染 markdown（系统提示词就是这么
+                 承诺的，不渲染的话表格和代码块会糊成一片纯文本） -->
+            <p v-if="m.role === 'user'" class="content">{{ splitThink(m).rest }}</p>
+            <div v-else-if="splitThink(m).rest" class="answer">
+              <MarkdownView :source="splitThink(m).rest" />
+              <span v-if="isLive(m, i)" class="caret" aria-hidden="true"></span>
+            </div>
             <div v-if="isLive(m, i) && !splitThink(m).rest && !m.toolCalls?.length" class="thinking">
               <LoaderCircle :size="14" class="spin" aria-hidden="true" />
               <span>{{ phaseLabel }}</span>
@@ -453,6 +457,11 @@ watch(
   min-width: 0;
 }
 
+/* 模型回答里有表格和代码块，78% 会挤到频繁横向滚动 */
+.msg.assistant .body {
+  max-width: 92%;
+}
+
 .msg.user .body {
   align-items: flex-end;
 }
@@ -475,6 +484,15 @@ watch(
   line-height: 1.65;
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+/* markdown 容器与流式光标同一行 */
+.answer {
+  min-width: 0;
+}
+
+.answer .caret {
+  margin-top: -2px;
 }
 
 /* 思考过程折叠块：默认收起 */

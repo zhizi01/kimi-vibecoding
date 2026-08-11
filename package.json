@@ -9,21 +9,26 @@
     "build": "vite build",
     "preview": "vite preview",
     "electron:dev": "electron .",
-    "test:agent": "node electron/services/agent/smoke-test.mjs"
+    "test:agent": "node electron/services/agent/smoke-test.mjs",
+    "test:markdown": "node scripts/test-markdown.mjs",
+    "test": "npm run test:agent && npm run test:markdown"
   },
   "dependencies": {
     "ant-design-vue": "^4.2.6",
     "axios": "^1.18.1",
+    "dompurify": "^3.4.13",
     "echarts": "^6.1.0",
     "electron": "^43.2.0",
     "electron-builder": "^26.15.3",
     "lucide-vue-next": "^1.0.0",
+    "marked": "^18.0.9",
     "monaco-editor": "^0.56.0",
     "vue": "^3.5.39",
     "vue-router": "^5.2.0"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^6.0.7",
+    "jsdom": "^30.0.1",
     "vite": "^8.1.1"
   }
 }
