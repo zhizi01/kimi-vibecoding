@@ -19,6 +19,9 @@ const DEFAULTS = {
   apiKey: '',
   model: 'k3-256k', // 对话模型
   approvalMode: 'smart', // 审批方式：'manual' 手动 | 'smart' 智能 | 'none' 无需
+  // Agent 扩展能力：技能从 .kimi-ai/skills 发现，MCP 从 .kimi-ai/mcp.json 读取
+  skillsEnabled: true,
+  mcpEnabled: true,
 }
 
 function configFile() {

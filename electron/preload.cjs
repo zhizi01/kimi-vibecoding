@@ -42,13 +42,23 @@ contextBridge.exposeInMainWorld('kimiAPI', {
   createSession: (projectId) => ipcRenderer.invoke('sessions:create', projectId),
   deleteSession: (projectId, sessionId) =>
     ipcRenderer.invoke('sessions:delete', projectId, sessionId),
-  sendChat: (payload) => ipcRenderer.invoke('chat:send', payload),
-  // 流式回答：块事件通过 chat:event 推送，invoke 结束时返回最终结果
-  sendChatStream: (payload) => ipcRenderer.invoke('chat:send-stream', payload),
-  onChatEvent: (callback) => {
+  // Agent 回合：文本增量、工具调用、审批请求都通过 agent:event 推送，
+  // invoke 结束时返回最终结果（含落盘后的会话）
+  runAgent: (payload) => ipcRenderer.invoke('agent:run', payload),
+  cancelAgent: (sessionId) => ipcRenderer.invoke('agent:cancel', sessionId),
+  // 回合运行中再发消息：排队，在下一个安全注入点合并进上下文
+  interjectAgent: (sessionId, text) => ipcRenderer.invoke('agent:interject', sessionId, text),
+  // decision: 'allow' | 'allow_session' | 'deny'
+  approveAgentTool: (sessionId, requestId, decision) =>
+    ipcRenderer.invoke('agent:approve', sessionId, requestId, decision),
+  isAgentRunning: (sessionId) => ipcRenderer.invoke('agent:running', sessionId),
+  getAgentTodos: (sessionId) => ipcRenderer.invoke('agent:todos', sessionId),
+  // 探测当前项目可用的技能与 MCP 服务器
+  getAgentCapabilities: (projectId) => ipcRenderer.invoke('agent:capabilities', projectId),
+  onAgentEvent: (callback) => {
     const listener = (_e, data) => callback(data)
-    ipcRenderer.on('chat:event', listener)
-    return () => ipcRenderer.removeListener('chat:event', listener)
+    ipcRenderer.on('agent:event', listener)
+    return () => ipcRenderer.removeListener('agent:event', listener)
   },
   listChatModels: () => ipcRenderer.invoke('chat:models'),
   getGitStatus: (root) => ipcRenderer.invoke('git:status', root),

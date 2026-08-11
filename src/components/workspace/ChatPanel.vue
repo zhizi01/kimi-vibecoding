@@ -1,24 +1,93 @@
 <script setup>
-import { nextTick, ref, watch } from 'vue'
-import { Send, LoaderCircle, Bot, User, MessageSquare } from 'lucide-vue-next'
+import { computed, nextTick, ref, watch } from 'vue'
+import {
+  Send,
+  Square,
+  LoaderCircle,
+  Bot,
+  User,
+  MessageSquare,
+  FileText,
+  Pencil,
+  Terminal,
+  Search,
+  FolderTree,
+  ListChecks,
+  Check,
+  X,
+  ShieldAlert,
+  CircleDot,
+  Circle,
+  Plug,
+  Sparkles,
+} from 'lucide-vue-next'
 import { formatTime, formatTokens } from '../../utils/format.js'
 
 const props = defineProps({
-  session: { type: Object, default: null }, // { id, title, messages: [{ role, content, reasoning?, time, tokens? }] }
+  // { id, title, messages: [{ role, content, reasoning?, toolCalls?, time, tokens? }] }
+  session: { type: Object, default: null },
   sending: { type: Boolean, default: false },
   error: { type: String, default: '' },
+  phase: { type: String, default: '' },
+  todos: { type: Array, default: () => [] },
+  contextUsage: { type: Object, default: null },
+  pendingApproval: { type: Object, default: null },
+  mcpServers: { type: Object, default: () => ({}) },
 })
-const emit = defineEmits(['send'])
+const emit = defineEmits(['send', 'cancel', 'approve'])
 
 const draft = ref('')
 const listEl = ref(null)
 
 function submit() {
   const text = draft.value.trim()
-  if (!text || props.sending || !props.session) return
+  if (!text || !props.session) return
   emit('send', text)
   draft.value = ''
 }
+
+const PHASE_LABEL = {
+  waiting_for_model: '思考中…',
+  streaming_text: '正在回答…',
+  streaming_reasoning: '推理中…',
+  tool_execution: '执行工具…',
+  compacting: '压缩上下文…',
+  retrying: '重试中…',
+}
+const phaseLabel = computed(() => PHASE_LABEL[props.phase] ?? '运行中…')
+
+const TOOL_ICON = {
+  read_file: FileText,
+  list_dir: FolderTree,
+  glob: FolderTree,
+  grep: Search,
+  search_replace: Pencil,
+  write_file: Pencil,
+  run_terminal_cmd: Terminal,
+  todo_write: ListChecks,
+  skill: Sparkles,
+}
+// MCP 工具名形如 server__tool，统一给插头图标
+const toolIcon = (name) => TOOL_ICON[name] ?? (name?.includes('__') ? Plug : Terminal)
+
+const mcpSummary = computed(() => {
+  const entries = Object.entries(props.mcpServers)
+  if (!entries.length) return null
+  const ready = entries.filter(([, v]) => v.status === 'ready')
+  const failed = entries.filter(([, v]) => v.status === 'failed')
+  return {
+    ready: ready.length,
+    failed: failed.length,
+    tools: ready.reduce((n, [, v]) => n + (v.toolCount ?? 0), 0),
+    failedNames: failed.map(([k]) => k).join(', '),
+  }
+})
+
+const activeTodos = computed(() => props.todos.filter((t) => t.status !== 'cancelled'))
+const todoProgress = computed(() => {
+  const done = activeTodos.value.filter((t) => t.status === 'completed').length
+  return { done, total: activeTodos.value.length }
+})
 
 // 拆分思考过程与正文：优先独立的 reasoning 字段，否则解析 <think> 标签
 function splitThink(m) {
@@ -34,16 +103,24 @@ function splitThink(m) {
   }
 }
 
-// 流式占位消息（time 为 0）：无内容时显示“思考中…”，有内容时显示光标
+// 流式占位消息（time 为 0）：无内容时显示"思考中…"，有内容时显示光标
 function isLive(m, i) {
   const msgs = props.session?.messages ?? []
   return props.sending && i === msgs.length - 1 && m.role === 'assistant' && !m.time
 }
 
+function isEmptyMessage(m) {
+  return !m.content && !m.reasoning && !m.toolCalls?.length
+}
+
 function tokensLabel(m) {
   if (!m.tokens) return ''
-  // 用户消息为本地估算，AI 消息为 API 返回的 completion tokens
   return m.role === 'user' ? `≈ ${formatTokens(m.tokens)} tokens` : `${formatTokens(m.tokens)} tokens`
+}
+
+function durationLabel(ms) {
+  if (!ms && ms !== 0) return ''
+  return ms < 1000 ? `${ms}ms` : `${(ms / 1000).toFixed(1)}s`
 }
 
 async function scrollToBottom() {
@@ -55,7 +132,13 @@ watch(
   () => {
     const msgs = props.session?.messages
     const last = msgs?.[msgs.length - 1]
-    return [props.session?.id, msgs?.length, last?.content?.length, last?.reasoning?.length]
+    return [
+      props.session?.id,
+      msgs?.length,
+      last?.content?.length,
+      last?.reasoning?.length,
+      last?.toolCalls?.length,
+    ]
   },
   () => scrollToBottom()
 )
@@ -63,10 +146,49 @@ watch(
 
 <template>
   <div class="chat-panel">
-    <!-- 顶部：会话名 -->
+    <!-- 顶部：会话名 + 上下文占用 -->
     <header class="chat-head">
       <h2 class="session-title">{{ session?.title ?? '未选择会话' }}</h2>
+      <span
+        v-if="mcpSummary"
+        class="ctx mcp"
+        :class="{ warn: mcpSummary.failed }"
+        :title="
+          mcpSummary.failed
+            ? `连接失败：${mcpSummary.failedNames}`
+            : `${mcpSummary.tools} 个 MCP 工具可用`
+        "
+      >
+        <Plug :size="11" aria-hidden="true" />
+        MCP {{ mcpSummary.ready }}<template v-if="mcpSummary.failed">
+          / {{ mcpSummary.ready + mcpSummary.failed }}</template
+        >
+      </span>
+      <span
+        v-if="contextUsage"
+        class="ctx"
+        :class="{ warn: contextUsage.percentage >= 80 }"
+        :title="`已用 ${formatTokens(contextUsage.contextUsed)} / ${formatTokens(contextUsage.contextWindow)} tokens`"
+      >
+        上下文 {{ contextUsage.percentage }}%
+      </span>
     </header>
+
+    <!-- 待办清单：Agent 通过 todo_write 实时维护 -->
+    <section v-if="activeTodos.length" class="todos">
+      <div class="todos-head">
+        <ListChecks :size="13" aria-hidden="true" />
+        <span>任务清单 {{ todoProgress.done }}/{{ todoProgress.total }}</span>
+      </div>
+      <ul>
+        <li v-for="t in activeTodos" :key="t.id" :class="t.status">
+          <Check v-if="t.status === 'completed'" :size="12" aria-hidden="true" />
+          <CircleDot v-else-if="t.status === 'in_progress'" :size="12" aria-hidden="true" />
+          <Circle v-else :size="12" aria-hidden="true" />
+          <span>{{ t.content }}</span>
+        </li>
+      </ul>
+    </section>
 
     <!-- 消息区 -->
     <div ref="listEl" class="messages">
@@ -76,21 +198,16 @@ watch(
       </div>
       <div v-else-if="!session.messages.length" class="placeholder">
         <Bot :size="28" aria-hidden="true" />
-        <p>在下方输入任务，回车发送</p>
+        <p>在下方描述任务，Agent 会读代码、改文件、跑命令来完成它</p>
       </div>
 
-      <div
-        v-for="(m, i) in session?.messages ?? []"
-        :key="i"
-        class="msg"
-        :class="m.role"
-      >
+      <div v-for="(m, i) in session?.messages ?? []" :key="i" class="msg" :class="m.role">
         <span class="avatar" aria-hidden="true">
           <User v-if="m.role === 'user'" :size="14" />
           <Bot v-else :size="14" />
         </span>
         <div class="body">
-          <div class="bubble">
+          <div v-if="!isEmptyMessage(m) || isLive(m, i)" class="bubble">
             <!-- 思考过程：默认折叠，流式期间也实时更新 -->
             <details v-if="splitThink(m).think" class="reasoning">
               <summary>思考过程</summary>
@@ -100,41 +217,90 @@ watch(
               {{ splitThink(m).rest
               }}<span v-if="isLive(m, i)" class="caret" aria-hidden="true"></span>
             </p>
-            <div v-if="isLive(m, i) && !splitThink(m).rest" class="thinking">
+            <div v-if="isLive(m, i) && !splitThink(m).rest && !m.toolCalls?.length" class="thinking">
               <LoaderCircle :size="14" class="spin" aria-hidden="true" />
-              <span>思考中…</span>
+              <span>{{ phaseLabel }}</span>
             </div>
           </div>
+
+          <!-- 工具调用卡片 -->
+          <div v-if="m.toolCalls?.length" class="tools">
+            <details v-for="tc in m.toolCalls" :key="tc.id" class="tool" :class="tc.status">
+              <summary>
+                <component :is="toolIcon(tc.name)" :size="12" aria-hidden="true" />
+                <span class="tool-title">{{ tc.title ?? tc.name }}</span>
+                <LoaderCircle
+                  v-if="tc.status === 'running'"
+                  :size="12"
+                  class="spin"
+                  aria-hidden="true"
+                />
+                <X v-else-if="tc.status === 'failed'" :size="12" aria-hidden="true" />
+                <Check v-else :size="12" aria-hidden="true" />
+                <span v-if="tc.durationMs != null" class="tool-time">{{
+                  durationLabel(tc.durationMs)
+                }}</span>
+              </summary>
+              <pre v-if="tc.output" class="tool-output">{{ tc.output }}</pre>
+            </details>
+          </div>
+
           <!-- 消息元信息：发送时间 + 消耗 tokens -->
           <div class="meta">
             <span v-if="m.time">{{ formatTime(m.time) }}</span>
             <span v-else-if="isLive(m, i)">生成中…</span>
-            <span
-              v-if="tokensLabel(m)"
-              :title="m.role === 'user' ? '按字符数本地估算' : 'API 返回的 completion tokens'"
-              >{{ tokensLabel(m) }}</span
-            >
+            <span v-if="tokensLabel(m)">{{ tokensLabel(m) }}</span>
           </div>
         </div>
       </div>
     </div>
 
+    <!-- 工具审批：模型要做有风险的事，必须用户点头 -->
+    <div v-if="pendingApproval" class="approval" role="alertdialog">
+      <div class="approval-head">
+        <ShieldAlert :size="15" aria-hidden="true" />
+        <span>需要你确认</span>
+        <span v-if="pendingApproval.risk === 'dangerous'" class="risk">高风险</span>
+      </div>
+      <p class="approval-title">{{ pendingApproval.title }}</p>
+      <pre v-if="pendingApproval.detail" class="approval-detail">{{ pendingApproval.detail }}</pre>
+      <div class="approval-actions">
+        <button class="btn-approve" @click="emit('approve', 'allow')">允许一次</button>
+        <button class="btn-approve ghost" @click="emit('approve', 'allow_session')">
+          本会话都允许
+        </button>
+        <button class="btn-deny" @click="emit('approve', 'deny')">拒绝</button>
+      </div>
+    </div>
+
     <p v-if="error" class="error" role="alert">{{ error }}</p>
 
-    <!-- 底部：任务发送区，输入框拉满，发送按钮随行 -->
+    <!-- 底部：任务发送区 -->
     <div class="composer panel-bg">
       <textarea
         v-model="draft"
         class="input"
         rows="3"
-        placeholder="输入任务，Enter 发送，Shift+Enter 换行"
-        :disabled="!session || sending"
+        :placeholder="
+          sending ? '任务进行中，可继续输入以插话' : '描述任务，Enter 发送，Shift+Enter 换行'
+        "
+        :disabled="!session"
         aria-label="任务输入框"
         @keydown.enter.exact.prevent="submit"
       ></textarea>
       <button
+        v-if="sending"
+        class="stop-btn"
+        aria-label="停止"
+        title="停止当前任务"
+        @click="emit('cancel')"
+      >
+        <Square :size="14" aria-hidden="true" />
+      </button>
+      <button
+        v-else
         class="send-btn"
-        :disabled="!session || sending || !draft.trim()"
+        :disabled="!session || !draft.trim()"
         aria-label="发送"
         title="发送"
         @click="submit"
@@ -155,6 +321,10 @@ watch(
 
 /* 会话头部与消息区视为背景：平面、无卡片边框，背景图透过来 */
 .chat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   padding: 6px 8px 12px;
 }
 
@@ -163,6 +333,68 @@ watch(
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.ctx {
+  flex-shrink: 0;
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-hover);
+  color: var(--text-muted);
+}
+
+.ctx.warn {
+  background: rgba(245, 158, 11, 0.15);
+  color: #fbbf24;
+}
+
+.ctx.mcp {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* 待办清单 */
+.todos {
+  margin: 0 8px 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--surface-hover);
+  border: 1px solid var(--border);
+}
+
+.todos-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.todos ul {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.todos li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.todos li.in_progress {
+  color: var(--accent);
+}
+
+.todos li.completed {
+  opacity: 0.5;
+  text-decoration: line-through;
 }
 
 .messages {
@@ -183,6 +415,7 @@ watch(
   gap: 8px;
   color: var(--text-muted);
   font-size: 13px;
+  text-align: center;
 }
 
 .msg {
@@ -271,6 +504,72 @@ watch(
   word-break: break-word;
 }
 
+/* 工具调用卡片 */
+.tools {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
+
+.tool {
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-hover);
+  overflow: hidden;
+}
+
+.tool.failed {
+  border-color: rgba(239, 68, 68, 0.4);
+}
+
+.tool summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  cursor: pointer;
+  user-select: none;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.tool summary:hover {
+  color: var(--text);
+}
+
+.tool.running summary {
+  color: var(--accent);
+}
+
+.tool-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--mono, monospace);
+}
+
+.tool-time {
+  font-size: 10.5px;
+  opacity: 0.7;
+}
+
+.tool-output {
+  margin: 0;
+  padding: 8px 10px;
+  border-top: 1px solid var(--border);
+  max-height: 260px;
+  overflow: auto;
+  font-family: var(--mono, monospace);
+  font-size: 11.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--text-muted);
+}
+
 /* 消息元信息：时间 + tokens */
 .meta {
   display: flex;
@@ -313,6 +612,87 @@ watch(
   to {
     transform: rotate(360deg);
   }
+}
+
+/* 工具审批 */
+.approval {
+  margin: 0 18px 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+}
+
+.approval-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: #fbbf24;
+  margin-bottom: 7px;
+}
+
+.risk {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(239, 68, 68, 0.2);
+  color: #fca5a5;
+  font-size: 10.5px;
+}
+
+.approval-title {
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+
+.approval-detail {
+  margin: 0 0 10px;
+  padding: 7px 9px;
+  border-radius: 6px;
+  background: var(--surface-hover);
+  font-family: var(--mono, monospace);
+  font-size: 11.5px;
+  max-height: 140px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.approval-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.btn-approve,
+.btn-deny {
+  padding: 6px 13px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: opacity 200ms ease;
+}
+
+.btn-approve {
+  background: var(--accent);
+  color: #fff;
+}
+
+.btn-approve.ghost {
+  background: transparent;
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+
+.btn-deny {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--text-muted);
+}
+
+.btn-approve:hover,
+.btn-deny:hover {
+  opacity: 0.85;
 }
 
 .error {
@@ -358,7 +738,8 @@ watch(
   opacity: 0.55;
 }
 
-.send-btn {
+.send-btn,
+.stop-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -366,11 +747,18 @@ watch(
   height: 40px;
   border: none;
   border-radius: 9px;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
   color: #fff;
   cursor: pointer;
   flex-shrink: 0;
   transition: opacity 200ms ease;
+}
+
+.send-btn {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+}
+
+.stop-btn {
+  background: rgba(239, 68, 68, 0.85);
 }
 
 .send-btn:disabled {

@@ -10,7 +10,17 @@ import {
   createSession,
   deleteSession,
 } from './services/sessions.js'
-import { sendChat, sendChatStream, listModels } from './services/chat.js'
+import {
+  sendAgentTurn,
+  listModels,
+  cancelAgentTurn,
+  interjectAgentTurn,
+  resolveApproval,
+  isAgentRunning,
+  getTodos,
+  getCapabilities,
+  closeAllMcp,
+} from './services/chat.js'
 import { getGitStatus, getGitLog, gitCommit, gitRevert, gitPush, showCommittedFile } from './services/git.js'
 import { aggregateUsage } from './services/usage.js'
 import {
@@ -94,11 +104,21 @@ app.whenReady().then(() => {
   ipcMain.handle('sessions:delete', (_e, projectId, sessionId) =>
     deleteSession(projectId, sessionId)
   )
-  ipcMain.handle('chat:send', (_e, payload) => sendChat(payload))
-  // 流式回答：SSE 块经 chat:event 推回渲染进程
-  ipcMain.handle('chat:send-stream', (e, payload) =>
-    sendChatStream(payload, (msg) => e.sender.send('chat:event', msg))
+  // Agent 回合：流式增量、工具调用、审批请求都经 agent:event 推回渲染进程
+  ipcMain.handle('agent:run', (e, payload) =>
+    sendAgentTurn(payload, (msg) => {
+      if (!e.sender.isDestroyed()) e.sender.send('agent:event', msg)
+    })
   )
+  ipcMain.handle('agent:cancel', (_e, sessionId) => cancelAgentTurn(sessionId))
+  ipcMain.handle('agent:interject', (_e, sessionId, text) => interjectAgentTurn(sessionId, text))
+  ipcMain.handle('agent:approve', (_e, sessionId, requestId, decision) =>
+    resolveApproval(sessionId, requestId, decision)
+  )
+  ipcMain.handle('agent:running', (_e, sessionId) => isAgentRunning(sessionId))
+  ipcMain.handle('agent:todos', (_e, sessionId) => getTodos(sessionId))
+  // 技能与 MCP 能力探测（设置页展示，会真的连一次 MCP 服务器）
+  ipcMain.handle('agent:capabilities', (_e, projectId) => getCapabilities(projectId))
   ipcMain.handle('chat:models', () => listModels())
   ipcMain.handle('git:status', (_e, root) => getGitStatus(root))
   ipcMain.handle('git:log', (_e, root) => getGitLog(root))
@@ -123,6 +143,9 @@ app.whenReady().then(() => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
 })
+
+// MCP stdio 服务器是我们起的子进程，退出前必须收掉，否则会留下孤儿进程
+app.on('before-quit', () => closeAllMcp())
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
