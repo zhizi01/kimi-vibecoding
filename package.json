@@ -8,7 +8,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "electron:dev": "electron ."
+    "electron:dev": "electron .",
+    "test:agent": "node electron/services/agent/smoke-test.mjs"
   },
   "dependencies": {
     "ant-design-vue": "^4.2.6",
